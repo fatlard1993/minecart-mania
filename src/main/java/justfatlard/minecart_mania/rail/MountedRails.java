@@ -158,7 +158,7 @@ public final class MountedRails {
 	static boolean couldJoin(Level level, BlockPos pos, TrackPath.End end) {
 		for (BlockPos there : touching(end.point())) {
 			if (there.equals(pos)) continue;
-			for (BlockState shape : shapes(level.getBlockState(there))) {
+			for (BlockState shape : turnings(level.getBlockState(there))) {
 				for (TrackPath.End theirs : ends(shape, there)) {
 					if (theirs.meets(end)) return true;
 				}
@@ -176,6 +176,24 @@ public final class MountedRails {
 			for (WallTrack track : WallTrack.values()) out.add(state.setValue(WallRailBlock.TRACK, track));
 		} else if (state.getBlock() instanceof BaseRailBlock rail) {
 			for (RailShape shape : rail.getShapeProperty().getPossibleValues()) out.add(state.setValue(rail.getShapeProperty(), shape));
+		}
+		return out;
+	}
+
+	/** Every shape laying track beside this block could turn it to. */
+	private static List<BlockState> turnings(BlockState state) {
+		List<BlockState> out = shapes(state);
+		out.addAll(bends(state));
+		return out;
+	}
+
+	/** The bends up onto a wall a floor rail could become, one per side; none for anything else. */
+	private static List<BlockState> bends(BlockState state) {
+		Kind kind = BY_FLOOR.get(state.getBlock());
+		if (kind == null || state.getBlock() instanceof SwitchingRailBlock) return List.of();
+		List<BlockState> out = new ArrayList<>(4);
+		for (Direction facing : Direction.Plane.HORIZONTAL) {
+			out.add(kind.wall().defaultBlockState().setValue(WallRailBlock.FACING, facing).setValue(WallRailBlock.TRACK, WallTrack.FROM_FLOOR));
 		}
 		return out;
 	}
@@ -259,45 +277,43 @@ public final class MountedRails {
 
 	/**
 	 * Turn the track around a newly laid rail to meet it, where that joins a neighbour up more
-	 * than it was. A pinned rail keeps its shape. A floor rail below the foot of a climb is
-	 * turned into the bend up onto the wall, which is the one way a floor rail changes block.
+	 * than it was, and so on along the line from each one turned. A pinned rail keeps its shape.
+	 * A floor rail below the foot of a climb is turned into the bend up onto the wall, which is
+	 * the one way a floor rail changes block.
 	 */
 	public static void joinNeighbours(ServerLevel level, BlockPos laid) {
+		joinNeighbours(level, laid, RESHAPE_REACH);
+	}
+
+	/** How far one rail laid turns the track along from it: a climb laid top down, and then some. */
+	private static final int RESHAPE_REACH = 16;
+
+	private static void joinNeighbours(ServerLevel level, BlockPos laid, int reach) {
+		if (reach <= 0) return;
 		for (TrackPath.End end : ends(level.getBlockState(laid), laid)) {
 			for (BlockPos there : touching(end.point())) {
-				if (!there.equals(laid)) reshape(level, there);
+				if (!there.equals(laid) && reshape(level, there)) joinNeighbours(level, there, reach - 1);
 			}
 		}
 	}
 
-	/** Turn this block of track to the shape that joins most, if that joins more than it does now. */
-	public static void reshape(ServerLevel level, BlockPos pos) {
+	/** Turn this block of track to the shape that joins most, if that joins more than it does now; whether it turned. */
+	public static boolean reshape(ServerLevel level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		if (!isTrack(state) || RailPins.isPinned(level, pos)) return;
-		List<BlockState> options;
-		if (isMounted(state)) {
-			options = shapes(state);
-		} else if (state.getBlock() instanceof BaseRailBlock && !(state.getBlock() instanceof SwitchingRailBlock)
-				&& BY_FLOOR.containsKey(state.getBlock())) {
-			options = new ArrayList<>();
-			for (Direction facing : Direction.Plane.HORIZONTAL) {
-				options.add(BY_FLOOR.get(state.getBlock()).wall().defaultBlockState()
-					.setValue(WallRailBlock.FACING, facing).setValue(WallRailBlock.TRACK, WallTrack.FROM_FLOOR));
-			}
-		} else {
-			return;
-		}
+		if (!isTrack(state) || RailPins.isPinned(level, pos)) return false;
 		int now = joinedCount(level, pos, state);
 		BlockState best = state;
 		int bestCount = now;
-		for (BlockState option : options) {
+		for (BlockState option : isMounted(state) ? shapes(state) : bends(state)) {
 			int count = joinedCount(level, pos, option);
 			if (count > bestCount) {
 				best = option;
 				bestCount = count;
 			}
 		}
-		if (best != state) level.setBlock(pos, best, Block.UPDATE_ALL);
+		if (best == state) return false;
+		level.setBlock(pos, best, Block.UPDATE_ALL);
+		return true;
 	}
 
 	/** How a mounted shape reads in a message: "up the wall", "ceiling north_south". */

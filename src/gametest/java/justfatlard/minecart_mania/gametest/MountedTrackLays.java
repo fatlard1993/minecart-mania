@@ -39,6 +39,8 @@ public final class MountedTrackLays implements FabricClientGameTest {
 			session.onServer(server -> {
 				try {
 					lay(server.overworld(), session.player());
+					layLookingAtTheWall(server.overworld(), session.player());
+					layTopDown(server.overworld(), session.player());
 				} catch (AssertionError e) {
 					failure.set(e.getMessage());
 				}
@@ -91,6 +93,43 @@ public final class MountedTrackLays implements FabricClientGameTest {
 		player.setXRot(0);
 		use(level, player, foot.south(), Direction.SOUTH);
 		check(level.getBlockState(foot.south(2)).is(Blocks.RAIL), "a rail held against a rail was not laid on the floor: " + level.getBlockState(foot.south(2)));
+	}
+
+	/** A floor run north to a wall at {@code foot}, cleared and walled at {@code x} along from the player. */
+	private static BlockPos wallSite(ServerLevel level, ServerPlayer player, int x) {
+		BlockPos foot = player.blockPosition().offset(x, 12, 0);
+		for (int dy = -1; dy <= 5; dy++) {
+			for (int dz = -1; dz <= 3; dz++) level.setBlockAndUpdate(foot.offset(0, dy, dz), Blocks.AIR.defaultBlockState());
+		}
+		for (int dz = 0; dz <= 3; dz++) level.setBlockAndUpdate(foot.offset(0, -1, dz), Blocks.STONE.defaultBlockState());
+		for (int dy = 0; dy <= 4; dy++) level.setBlockAndUpdate(foot.offset(0, dy, -1), Blocks.STONE.defaultBlockState());
+		level.setBlockAndUpdate(foot.south(), Blocks.RAIL.defaultBlockState());
+		level.setBlockAndUpdate(foot, Blocks.RAIL.defaultBlockState());
+		return foot;
+	}
+
+	/** Standing at the wall, the rail at eye height is aimed at looking straight ahead: it still climbs from the floor. */
+	private static void layLookingAtTheWall(ServerLevel level, ServerPlayer player) {
+		BlockPos foot = wallSite(level, player, 9);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RAIL, 64));
+		player.setXRot(0);
+		player.setYRot(180);
+		use(level, player, foot.offset(0, 1, -1), Direction.SOUTH);
+		check(wall(level, foot.above(), WallTrack.CLIMB), "a rail above a floor run, laid looking level, does not climb: " + level.getBlockState(foot.above()));
+		check(wall(level, foot, WallTrack.FROM_FLOOR), "the floor rail under a climb laid looking level is not the bend: " + level.getBlockState(foot));
+	}
+
+	/** A climb laid from the top down turns every rail below it, down to the floor. */
+	private static void layTopDown(ServerLevel level, ServerPlayer player) {
+		BlockPos foot = wallSite(level, player, 12);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RAIL, 64));
+		player.setXRot(-60);
+		for (int dy = 3; dy >= 1; dy--) use(level, player, foot.offset(0, dy, -1), Direction.SOUTH);
+		for (int dy = 1; dy <= 3; dy++) {
+			check(wall(level, foot.above(dy), WallTrack.CLIMB), "a climb laid top down is not a climb at " + dy + ": " + level.getBlockState(foot.above(dy)));
+		}
+		check(wall(level, foot, WallTrack.FROM_FLOOR), "the floor rail under a climb laid top down is not the bend: " + level.getBlockState(foot));
+		check(MountedRails.joinedNeighbours(level, foot).contains(foot.above()), "the bend does not join the climb laid top down");
 	}
 
 	private static void use(ServerLevel level, ServerPlayer player, BlockPos against, Direction face) {
