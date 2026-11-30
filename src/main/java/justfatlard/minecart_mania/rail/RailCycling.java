@@ -24,9 +24,11 @@ import net.minecraft.world.phys.BlockHitResult;
  * Shift-click a rail with an empty hand to step it through the shapes it could take.
  *
  * <p>Only shapes whose two ends actually meet a rail are offered, so the cycle is the set of
- * ways this piece could really join its neighbours, and a rail with one way to sit is left
- * alone. The shape chosen is pinned, so the next block placed nearby cannot undo it; a
- * junction flips which way its branch merges instead. A powered rail is redstone's to shape.
+ * ways this piece could really join its neighbours, and a rail already sitting the one way it
+ * can is left alone. The shape chosen is pinned, so the next block placed nearby cannot undo
+ * it, and the track around a wall or ceiling rail turns to meet it: a floor rail below a climb
+ * bends up onto the wall as it does when the climb is laid. A junction flips which way its
+ * branch merges instead. A powered rail is redstone's to shape.
  */
 public final class RailCycling {
 	private RailCycling() {}
@@ -63,7 +65,7 @@ public final class RailCycling {
 
 		Property<RailShape> property = rail.getShapeProperty();
 		List<RailShape> options = candidates(level, pos, property);
-		if (options.size() <= 1) {
+		if (options.isEmpty() || options.equals(List.of(state.getValue(property)))) {
 			player.sendOverlayMessage(Component.literal("Only one way this rail can sit"));
 			return InteractionResult.SUCCESS;
 		}
@@ -84,13 +86,14 @@ public final class RailCycling {
 				options.add(option);
 			}
 		}
-		if (options.size() <= 1) {
+		if (options.isEmpty() || options.equals(List.of(state))) {
 			player.sendOverlayMessage(Component.literal("Only one way this rail can sit"));
 			return InteractionResult.SUCCESS;
 		}
 		BlockState next = options.get((options.indexOf(state) + 1) % options.size());
 		level.setBlock(pos, next, Block.UPDATE_ALL);
 		RailPins.pin(level, pos);
+		MountedRails.joinNeighbours(level, pos);
 		player.sendOverlayMessage(Component.literal("Rail set " + MountedRails.shapeName(next)
 			+ " (" + (options.indexOf(next) + 1) + " of " + options.size() + ")"));
 		return InteractionResult.SUCCESS;
