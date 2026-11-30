@@ -41,6 +41,7 @@ public final class MountedTrackLays implements FabricClientGameTest {
 					lay(server.overworld(), session.player());
 					layLookingAtTheWall(server.overworld(), session.player());
 					layTopDown(server.overworld(), session.player());
+					rampMeetsFloor(server.overworld(), session.player());
 				} catch (AssertionError e) {
 					failure.set(e.getMessage());
 				}
@@ -130,6 +131,19 @@ public final class MountedTrackLays implements FabricClientGameTest {
 		}
 		check(wall(level, foot, WallTrack.FROM_FLOOR), "the floor rail under a climb laid top down is not the bend: " + level.getBlockState(foot));
 		check(MountedRails.joinedNeighbours(level, foot).contains(foot.above()), "the bend does not join the climb laid top down");
+	}
+
+	/** A slope joins the level rail at its foot and the one at its head. */
+	private static void rampMeetsFloor(ServerLevel level, ServerPlayer player) {
+		BlockPos low = player.blockPosition().offset(15, 12, 0);
+		for (int dy = 0; dy <= 2; dy++) {
+			for (int dz = -1; dz <= 1; dz++) level.setBlockAndUpdate(low.offset(0, dy, dz), Blocks.AIR.defaultBlockState());
+		}
+		level.setBlockAndUpdate(low.south(), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_SOUTH));
+		level.setBlockAndUpdate(low, Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.ASCENDING_NORTH));
+		level.setBlockAndUpdate(low.offset(0, 1, -1), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_SOUTH));
+		List<BlockPos> joined = MountedRails.joinedNeighbours(level, low);
+		check(joined.contains(low.south()) && joined.contains(low.offset(0, 1, -1)), "a slope does not join its foot and head: " + joined);
 	}
 
 	private static void use(ServerLevel level, ServerPlayer player, BlockPos against, Direction face) {
