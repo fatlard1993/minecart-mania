@@ -3,6 +3,12 @@
     "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
   ],
   "versions": {
+    "1.2.1": [
+      "A climb joins the floor however it is laid: looking straight at the wall, or from the top down.",
+      "A slope joins wall and ceiling track and the rails at its foot and head.",
+      "Shift-clicking a wall rail into a climb bends the floor rail below up to it, and a rail with one fitting shape is turned to it rather than left as it was.",
+      "A bend whose climb or ceiling rail is broken or turned away straightens back, into the floor rail or a plain climb."
+    ],
     "1.2.0": [
       "Rails go on walls and ceilings. Held against a wall a rail climbs it if you look up or down as you place it, or runs along it if you look level; held against the underside of a block it hangs from the ceiling. Held against another rail it is still a floor rail, so bridges build as before.",
       "A floor rail under the foot of a climb bends up onto the wall, and the top of a climb bends over onto a ceiling rail beside it, so floor, wall, ceiling and back down is a loop.",
