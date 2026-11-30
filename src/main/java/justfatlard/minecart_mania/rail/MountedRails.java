@@ -98,8 +98,11 @@ public final class MountedRails {
 			return mounted.path(state).offset(pos).ends();
 		}
 		if (state.getBlock() instanceof BaseRailBlock rail) {
-			Pair<Vec3i, Vec3i> exits = AbstractMinecart.exits(state.getValue(rail.getShapeProperty()));
-			return List.of(floorEnd(exits.getFirst()).offset(pos), floorEnd(exits.getSecond()).offset(pos));
+			RailShape shape = state.getValue(rail.getShapeProperty());
+			Pair<Vec3i, Vec3i> exits = AbstractMinecart.exits(shape);
+			// Vanilla gives a slope's exits from the block below it: low end down one, high end level.
+			int lift = shape.isSlope() ? 1 : 0;
+			return List.of(floorEnd(exits.getFirst(), lift).offset(pos), floorEnd(exits.getSecond(), lift).offset(pos));
 		}
 		return List.of();
 	}
@@ -107,8 +110,8 @@ public final class MountedRails {
 	private static final Vec3 FLOOR_UP = new Vec3(0, 1, 0);
 
 	/** A floor rail's end: the middle of a face's bottom edge, or its top edge going uphill. */
-	private static TrackPath.End floorEnd(Vec3i exit) {
-		return new TrackPath.End(new Vec3(0.5 + exit.getX() * 0.5, exit.getY(), 0.5 + exit.getZ() * 0.5), FLOOR_UP);
+	private static TrackPath.End floorEnd(Vec3i exit, int lift) {
+		return new TrackPath.End(new Vec3(0.5 + exit.getX() * 0.5, exit.getY() + lift, 0.5 + exit.getZ() * 0.5), FLOOR_UP);
 	}
 
 	/** Every block whose corner or face this point lies on, which is every block an end there could join. */
