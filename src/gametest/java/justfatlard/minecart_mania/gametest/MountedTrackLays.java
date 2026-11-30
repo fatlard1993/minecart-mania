@@ -91,6 +91,10 @@ public final class MountedTrackLays implements FabricClientGameTest {
 		// The ceiling rail does not join the floor of the block above it, though their ends meet.
 		check(!MountedRails.joinedNeighbours(level, foot.offset(0, 3, 1)).contains(foot.offset(0, 4, 1)), "a ceiling rail joined the block above it");
 
+		// Take the ceiling rail away and the bend onto it straightens into a climb.
+		level.setBlockAndUpdate(foot.offset(0, 3, 1), Blocks.AIR.defaultBlockState());
+		check(wall(level, foot.above(3), WallTrack.CLIMB), "the bend onto a ceiling rail taken away is still a bend: " + level.getBlockState(foot.above(3)));
+
 		// Held against another rail, a rail is a floor rail, as before.
 		player.setXRot(0);
 		use(level, player, foot.south(), Direction.SOUTH);
@@ -132,6 +136,11 @@ public final class MountedTrackLays implements FabricClientGameTest {
 		}
 		check(wall(level, foot, WallTrack.FROM_FLOOR), "the floor rail under a climb laid top down is not the bend: " + level.getBlockState(foot));
 		check(MountedRails.joinedNeighbours(level, foot).contains(foot.above()), "the bend does not join the climb laid top down");
+
+		// Break the foot of the climb and the bend under it goes back to a floor rail.
+		level.setBlockAndUpdate(foot.above(), Blocks.AIR.defaultBlockState());
+		check(level.getBlockState(foot).is(Blocks.RAIL), "the bend under a broken climb is still a bend: " + level.getBlockState(foot));
+		check(MountedRails.joinedNeighbours(level, foot).contains(foot.south()), "the straightened floor rail does not join the run behind it");
 	}
 
 	/** A slope joins the level rail at its foot and the one at its head. */

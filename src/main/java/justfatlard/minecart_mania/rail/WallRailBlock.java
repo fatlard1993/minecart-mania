@@ -1,18 +1,26 @@
 package justfatlard.minecart_mania.rail;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A rail on a wall: along it, up it, turning between the two, or bending onto it from the
  * floor and off it onto the ceiling.
  *
  * <p>{@code facing} is the side of this block the wall is on.
+ *
+ * <p>A bend whose far end loses its track straightens back: off the floor into the floor rail it
+ * was, onto the ceiling into a plain climb. A pinned bend stays.
  */
 public class WallRailBlock extends MountedRailBlock {
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -53,6 +61,23 @@ public class WallRailBlock extends MountedRailBlock {
 			case FROM_FLOOR -> TrackPath.arc(floorEdge, face.add(up), ceilingEdge);
 			case TO_CEILING -> TrackPath.arc(face.subtract(up), ceilingEdge, floorEdge);
 		};
+	}
+
+	@Override
+	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
+		if (level instanceof ServerLevel server && straighten(state, server, pos)) return;
+		super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
+	}
+
+	/** Straighten a bend that leads nowhere; whether it did. */
+	private boolean straighten(BlockState state, ServerLevel level, BlockPos pos) {
+		WallTrack track = state.getValue(TRACK);
+		if (track != WallTrack.FROM_FLOOR && track != WallTrack.TO_CEILING) return false;
+		if (RailPins.isPinned(level, pos)) return false;
+		TrackPath.End bentTo = path(state).offset(pos).ends().getLast();
+		if (MountedRails.joinedAt(level, pos, bentTo) != null) return false;
+		level.setBlock(pos, track == WallTrack.FROM_FLOOR ? floor().defaultBlockState() : state.setValue(TRACK, WallTrack.CLIMB), Block.UPDATE_ALL);
+		return true;
 	}
 
 	@Override
