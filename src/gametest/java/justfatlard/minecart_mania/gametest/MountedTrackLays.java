@@ -42,6 +42,7 @@ public final class MountedTrackLays implements FabricClientGameTest {
 					layLookingAtTheWall(server.overworld(), session.player());
 					layTopDown(server.overworld(), session.player());
 					rampMeetsFloor(server.overworld(), session.player());
+					cycleIntoClimb(server.overworld(), session.player());
 				} catch (AssertionError e) {
 					failure.set(e.getMessage());
 				}
@@ -144,6 +145,23 @@ public final class MountedTrackLays implements FabricClientGameTest {
 		level.setBlockAndUpdate(low.offset(0, 1, -1), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_SOUTH));
 		List<BlockPos> joined = MountedRails.joinedNeighbours(level, low);
 		check(joined.contains(low.south()) && joined.contains(low.offset(0, 1, -1)), "a slope does not join its foot and head: " + joined);
+	}
+
+	/** A wall rail lying along the wall between a floor rail and a climb, shift-clicked, climbs, and the floor rail bends up to it. */
+	private static void cycleIntoClimb(ServerLevel level, ServerPlayer player) {
+		BlockPos foot = wallSite(level, player, 18);
+		BlockState wallRail = MountedRails.kindOf(Blocks.RAIL).wall().defaultBlockState().setValue(WallRailBlock.FACING, Direction.NORTH);
+		level.setBlockAndUpdate(foot.above(), wallRail.setValue(WallRailBlock.TRACK, WallTrack.ALONG));
+		level.setBlockAndUpdate(foot.above(2), wallRail.setValue(WallRailBlock.TRACK, WallTrack.CLIMB));
+		check(level.getBlockState(foot).is(Blocks.RAIL), "the floor rail bent before the rail above it climbed: " + level.getBlockState(foot));
+
+		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		player.setShiftKeyDown(true);
+		Vec3 hit = Vec3.atCenterOf(foot.above());
+		UseBlockCallback.EVENT.invoker().interact(player, level, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.SOUTH, foot.above(), false));
+		player.setShiftKeyDown(false);
+		check(wall(level, foot.above(), WallTrack.CLIMB), "a wall rail between a floor rail and a climb did not cycle to climb: " + level.getBlockState(foot.above()));
+		check(wall(level, foot, WallTrack.FROM_FLOOR), "the floor rail under a rail cycled to climb is not the bend: " + level.getBlockState(foot));
 	}
 
 	private static void use(ServerLevel level, ServerPlayer player, BlockPos against, Direction face) {
