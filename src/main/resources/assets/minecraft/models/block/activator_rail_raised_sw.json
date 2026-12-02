@@ -1,0 +1,6 @@
+{
+  "parent": "minecart-mania-justfatlard:block/template_activator_rail_raised_sw",
+  "textures": {
+    "rail": "minecraft:block/activator_rail"
+  }
+}
