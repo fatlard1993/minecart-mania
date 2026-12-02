@@ -230,29 +230,44 @@ public final class MountedRails {
 	// ---- Laying ----
 
 	/**
-	 * A rail held against the underside or the side of a solid block goes on it. Against
-	 * another rail, or a face a torch could not stand on, it is laid as before: a floor rail
-	 * floating there, which is how a bridge is built out from its last span.
+	 * A rail held against the underside or the side of a solid block goes on it. Against a wall
+	 * or ceiling rail it carries that rail's line on into the next block, wall or no wall behind
+	 * it. Against a floor rail, or a face a torch could not stand on, it is laid as before: a
+	 * floor rail floating there, which is how a bridge is built out from its last span.
 	 */
 	private static InteractionResult onUse(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
 		if (!(level instanceof ServerLevel server) || player.isSpectator()) return InteractionResult.PASS;
 		ItemStack stack = player.getItemInHand(hand);
 		if (!(stack.getItem() instanceof BlockItem item)) return InteractionResult.PASS;
 		Kind kind = BY_FLOOR.get(item.getBlock());
+		if (kind == null) return InteractionResult.PASS;
 		Direction face = hit.getDirection();
-		if (kind == null || face == Direction.UP) return InteractionResult.PASS;
-
 		BlockPos clicked = hit.getBlockPos();
 		BlockState against = level.getBlockState(clicked);
-		if (isTrack(against) || !against.isFaceSturdy(level, clicked, face)) return InteractionResult.PASS;
-		BlockPos at = clicked.relative(face);
+
+		BlockPos at;
+		List<BlockState> preferences;
+		if (against.getBlock() instanceof MountedRailBlock) {
+			// Held against wall or ceiling track, a rail carries its line on into the next block,
+			// with nothing behind it, as a floor rail held against a rail floats out from it
+			Direction lying = against.getBlock() instanceof WallRailBlock ? against.getValue(WallRailBlock.FACING) : Direction.UP;
+			Direction onward = face.getAxis() != lying.getAxis() ? face : nearestEdge(hit, clicked, lying);
+			at = clicked.relative(onward);
+			preferences = lying == Direction.UP
+				? ceilingPreferences(kind, onward)
+				: wallPreferences(kind, lying, onward.getAxis() == Direction.Axis.Y);
+		} else {
+			if (face == Direction.UP || isTrack(against) || !against.isFaceSturdy(level, clicked, face)) return InteractionResult.PASS;
+			at = clicked.relative(face);
+			preferences = face == Direction.DOWN
+				? ceilingPreferences(kind, player.getDirection())
+				: wallPreferences(kind, face.getOpposite(), Math.abs(player.getXRot()) > 45);
+		}
 		if (!level.getBlockState(at).canBeReplaced() || !level.mayInteract(player, at) || !player.mayUseItemAt(at, face, stack)) {
 			return InteractionResult.PASS;
 		}
 
-		BlockState laid = best(level, at, face == Direction.DOWN
-			? ceilingPreferences(kind, player.getDirection())
-			: wallPreferences(kind, face.getOpposite(), Math.abs(player.getXRot()) > 45));
+		BlockState laid = best(level, at, preferences);
 		level.setBlock(at, laid, Block.UPDATE_ALL);
 		joinNeighbours(server, at);
 
@@ -261,6 +276,26 @@ public final class MountedRails {
 		level.gameEvent(player, GameEvent.BLOCK_PLACE, at);
 		stack.consume(1, player);
 		return InteractionResult.SUCCESS;
+	}
+
+	/**
+	 * Which way along the face it lies on a block of mounted track was aimed at, clicked on its
+	 * open face: toward the edge of the block the click was nearest, the way a slab is placed
+	 * by the half of the face clicked.
+	 */
+	private static Direction nearestEdge(BlockHitResult hit, BlockPos clicked, Direction lying) {
+		Vec3 off = hit.getLocation().subtract(Vec3.atCenterOf(clicked));
+		Direction best = null;
+		double bestReach = -1;
+		for (Direction side : Direction.values()) {
+			if (side.getAxis() == lying.getAxis()) continue;
+			double reach = off.dot(Vec3.atLowerCornerOf(side.getUnitVec3i()));
+			if (reach > bestReach) {
+				best = side;
+				bestReach = reach;
+			}
+		}
+		return best;
 	}
 
 	/** Every shape a ceiling rail could take, the straight along the player's facing first. */

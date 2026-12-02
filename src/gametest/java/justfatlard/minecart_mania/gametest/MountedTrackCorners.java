@@ -51,6 +51,7 @@ public final class MountedTrackCorners implements FabricClientGameTest {
 				attempt(out, () -> curveIntoBend(level, base.offset(5, 0, 0), true));
 				attempt(out, () -> smallLoop(level, player, base.offset(10, 0, 0)));
 				attempt(out, () -> overTheTopLays(level, player, base.offset(15, 0, 0)));
+				attempt(out, () -> buildsOut(level, player, base.offset(20, 0, 0)));
 				return out;
 			});
 
@@ -163,6 +164,41 @@ public final class MountedTrackCorners implements FabricClientGameTest {
 			"a floor rail on top of a wall, at the head of a climb, does not curve over the edge to it: " + laid);
 		check(MountedRails.joinedNeighbours(level, foot.above(2)).contains(top), "the head of a climb does not join the floor rail on top of the wall");
 		check(MountedRails.joinedNeighbours(level, top).contains(foot.above(2)), "the floor rail on top of a wall does not join the head of the climb");
+	}
+
+	/**
+	 * Wall and ceiling rail built on out past the end of the block behind it, the way a floor
+	 * rail is built out from the last: a climb carried up above the top of its wall, by the top
+	 * of the rail and by its open face near the top edge; a rail along a wall carried on sideways
+	 * past the wall's end; a ceiling rail carried on past the ceiling's edge.
+	 */
+	private static void buildsOut(ServerLevel level, ServerPlayer player, BlockPos foot) {
+		for (BlockPos pos : BlockPos.betweenClosed(foot.offset(-2, -1, -2), foot.offset(3, 6, 3))) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+		level.setBlockAndUpdate(foot.offset(0, 1, -1), Blocks.STONE.defaultBlockState());
+		level.setBlockAndUpdate(foot.offset(0, 4, 1), Blocks.STONE.defaultBlockState());
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RAIL, 64));
+		player.setXRot(-60);
+		use(level, player, foot.offset(0, 1, -1), Direction.SOUTH);
+		check(wall(level, foot.above(), Direction.NORTH, WallTrack.CLIMB), "builds out: the first rail is not a climb: " + level.getBlockState(foot.above()));
+
+		use(level, player, foot.above(), Direction.UP);
+		check(wall(level, foot.above(2), Direction.NORTH, WallTrack.CLIMB), "a rail held against the top of a climb did not carry it on up: " + level.getBlockState(foot.above(2)));
+		Vec3 nearTop = Vec3.atCenterOf(foot.above(2)).add(0, 0.4, -0.375);
+		UseBlockCallback.EVENT.invoker().interact(player, level, InteractionHand.MAIN_HAND, new BlockHitResult(nearTop, Direction.SOUTH, foot.above(2), false));
+		check(wall(level, foot.above(3), Direction.NORTH, WallTrack.CLIMB), "a rail held against a climb's face near its top did not carry it on up: " + level.getBlockState(foot.above(3)));
+		check(MountedRails.joinedNeighbours(level, foot.above(2)).containsAll(List.of(foot.above(), foot.above(3))), "a climb built out past its wall does not join up");
+
+		player.setXRot(0);
+		use(level, player, foot.above(3), Direction.EAST);
+		BlockState along = level.getBlockState(foot.above(3).east());
+		check(along.getBlock() instanceof WallRailBlock && along.getValue(WallRailBlock.FACING) == Direction.NORTH,
+			"a rail held against the side of a wall rail did not carry it on along the wall: " + along);
+
+		use(level, player, foot.offset(0, 4, 1), Direction.DOWN);
+		use(level, player, foot.offset(0, 3, 1), Direction.SOUTH);
+		BlockState hung = level.getBlockState(foot.offset(0, 3, 2));
+		check(hung.getBlock() instanceof justfatlard.minecart_mania.rail.CeilingRailBlock,
+			"a rail held against the side of a ceiling rail did not carry it on past the ceiling: " + hung);
 	}
 
 	/**
