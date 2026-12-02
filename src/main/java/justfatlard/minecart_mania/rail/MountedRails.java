@@ -113,7 +113,8 @@ public final class MountedRails {
 
 	/** A floor rail's end: the middle of a face's bottom edge, or its top edge going uphill. */
 	private static TrackPath.End floorEnd(Vec3i exit, int lift) {
-		return new TrackPath.End(new Vec3(0.5 + exit.getX() * 0.5, exit.getY() + lift, 0.5 + exit.getZ() * 0.5), FLOOR_UP);
+		Vec3 out = new Vec3(exit.getX(), 0, exit.getZ()).normalize();
+		return new TrackPath.End(new Vec3(0.5 + exit.getX() * 0.5, exit.getY() + lift, 0.5 + exit.getZ() * 0.5), FLOOR_UP, out);
 	}
 
 	/** Every block whose corner or face this point lies on, which is every block an end there could join. */
