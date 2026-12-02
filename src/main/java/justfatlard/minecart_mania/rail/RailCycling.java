@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -63,17 +62,16 @@ public final class RailCycling {
 		}
 		if (rail instanceof CrossRailBlock) return InteractionResult.PASS;
 
-		Property<RailShape> property = rail.getShapeProperty();
-		List<RailShape> options = candidates(level, pos, state, property);
-		if (options.isEmpty() || options.equals(List.of(state.getValue(property)))) {
+		List<BlockState> options = candidates(level, pos, state);
+		if (options.isEmpty() || options.equals(List.of(state))) {
 			player.sendOverlayMessage(Component.literal("Only one way this rail can sit"));
 			return InteractionResult.SUCCESS;
 		}
-		RailShape current = state.getValue(property);
-		RailShape next = options.get((options.indexOf(current) + 1) % options.size());
-		level.setBlock(pos, state.setValue(property, next), Block.UPDATE_ALL);
+		BlockState next = options.get((options.indexOf(state) + 1) % options.size());
 		RailPins.pin(server, pos);
-		player.sendOverlayMessage(Component.literal("Rail set " + next.getSerializedName()
+		level.setBlock(pos, next, Block.UPDATE_ALL);
+		RailShape shape = next.getValue(((BaseRailBlock) next.getBlock()).getShapeProperty());
+		player.sendOverlayMessage(Component.literal("Rail set " + shape.getSerializedName()
 			+ " (" + (options.indexOf(next) + 1) + " of " + options.size() + ")"));
 		return InteractionResult.SUCCESS;
 	}
@@ -101,15 +99,17 @@ public final class RailCycling {
 
 	/**
 	 * The shapes whose both ends find a rail, at the exit or one block down from it, or wall or
-	 * ceiling track that end could meet.
+	 * ceiling track that end could meet. A powered rail's curves are among them, as its curved
+	 * form.
 	 */
-	static List<RailShape> candidates(Level level, BlockPos pos, BlockState state, Property<RailShape> property) {
-		List<RailShape> options = new ArrayList<>();
-		for (RailShape shape : property.getPossibleValues()) {
+	static List<BlockState> candidates(Level level, BlockPos pos, BlockState state) {
+		List<BlockState> options = new ArrayList<>();
+		for (BlockState option : MountedRails.shapes(state)) {
+			RailShape shape = option.getValue(((BaseRailBlock) option.getBlock()).getShapeProperty());
 			Pair<Vec3i, Vec3i> exits = AbstractMinecart.exits(shape);
-			List<TrackPath.End> ends = MountedRails.ends(state.setValue(property, shape), pos);
+			List<TrackPath.End> ends = MountedRails.ends(option, pos);
 			if (findsTrack(level, pos, exits.getFirst(), ends.getFirst()) && findsTrack(level, pos, exits.getSecond(), ends.getLast())) {
-				options.add(shape);
+				options.add(option);
 			}
 		}
 		return options;

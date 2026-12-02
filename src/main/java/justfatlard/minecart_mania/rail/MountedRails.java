@@ -26,6 +26,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -68,7 +69,10 @@ public final class MountedRails {
 		WallRailBlock wall = powered
 			? new WallRailBlock.Powered(floor, properties("wall_" + name, sound, strength))
 			: new WallRailBlock(floor, properties("wall_" + name, sound, strength));
-		BY_FLOOR.put(floor, new Kind(floor, ceiling, wall));
+		Kind made = new Kind(floor, ceiling, wall);
+		BY_FLOOR.put(floor, made);
+		CurvedPoweredRailBlock curved = Rails.CURVED.get(floor);
+		if (curved != null) BY_FLOOR.put(curved, made);
 		BLOCKS.put("ceiling_" + name, ceiling);
 		BLOCKS.put("wall_" + name, wall);
 	}
@@ -181,7 +185,25 @@ public final class MountedRails {
 		} else if (state.getBlock() instanceof WallRailBlock) {
 			for (WallTrack track : WallTrack.values()) out.add(state.setValue(WallRailBlock.TRACK, track));
 		} else if (state.getBlock() instanceof BaseRailBlock rail) {
-			for (RailShape shape : rail.getShapeProperty().getPossibleValues()) out.add(state.setValue(rail.getShapeProperty(), shape));
+			Block straight = Rails.straightOf(rail);
+			CurvedPoweredRailBlock curved = Rails.CURVED.get(straight);
+			if (curved == null) {
+				for (RailShape shape : rail.getShapeProperty().getPossibleValues()) out.add(state.setValue(rail.getShapeProperty(), shape));
+			} else {
+				// A powered rail lies straight as itself and curves as its curved form
+				boolean powered = state.getValue(CurvedPoweredRailBlock.POWERED);
+				boolean wet = state.getValue(BaseRailBlock.WATERLOGGED);
+				for (RailShape shape : PoweredRailBlock.SHAPE.getPossibleValues()) {
+					out.add(straight.defaultBlockState().setValue(PoweredRailBlock.SHAPE, shape)
+						.setValue(PoweredRailBlock.POWERED, powered).setValue(BaseRailBlock.WATERLOGGED, wet));
+				}
+				for (RailShape shape : CurvedPoweredRailBlock.SHAPE.getPossibleValues()) {
+					if (!PoweredRailBlock.SHAPE.getPossibleValues().contains(shape)) {
+						out.add(curved.defaultBlockState().setValue(CurvedPoweredRailBlock.SHAPE, shape)
+							.setValue(CurvedPoweredRailBlock.POWERED, powered).setValue(BaseRailBlock.WATERLOGGED, wet));
+					}
+				}
+			}
 		}
 		return out;
 	}

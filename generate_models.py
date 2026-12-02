@@ -878,6 +878,24 @@ def main():
             variants["powered=" + powered + "," + key] = value
     write(os.path.join(MOD, "blockstates/copper_powered_rail.json"), {"variants": variants})
 
+    # Curved powered rails: the powered rail round a curve, a block of its own because vanilla's
+    # powered rail has no curved states. Every shape a plain rail has, lit and unlit.
+    for name, unlit, lit in (
+            ("curved_powered_rail", "minecraft:block/powered_rail", "minecraft:block/powered_rail_on"),
+            ("curved_copper_powered_rail", NS + ":block/copper_powered_rail", NS + ":block/copper_powered_rail_on")):
+        variants = {}
+        for powered, tex in (("false", unlit), ("true", lit)):
+            base = name + ("_on" if powered == "true" else "")
+            for suffix, parent in (("", "minecraft:block/rail_flat"),
+                                   ("_raised_ne", "minecraft:block/template_rail_raised_ne"),
+                                   ("_raised_sw", "minecraft:block/template_rail_raised_sw"),
+                                   ("_corner", "minecraft:block/rail_curved")):
+                write(os.path.join(MOD, "models/block", base + suffix + ".json"), {"parent": parent, "textures": {"rail": tex}})
+            for key, value in rail_variants(base, True).items():
+                variants["powered=" + powered + "," + key] = value
+            diagonals(MOD, base, tex)
+        write(os.path.join(MOD, "blockstates/" + name + ".json"), {"variants": variants})
+
     # Crossing: two lines through one block, both meaning "straight through"
     write(os.path.join(MOD, "models/block/cross_rail.json"), crossing())
     write(os.path.join(MOD, "blockstates/cross_rail.json"), {"variants": {
