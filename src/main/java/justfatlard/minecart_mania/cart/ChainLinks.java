@@ -1,8 +1,10 @@
 package justfatlard.minecart_mania.cart;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import justfatlard.minecart_mania.Main;
@@ -74,10 +76,10 @@ public final class ChainLinks {
 	 * How far off REST the pair may ride before the link takes hold: a chain's few links of
 	 * play, not a spring's. Past it the gap is closed hard, half of what is left every tick.
 	 */
-	private static final double GIVE = 0.05;
-	private static final double RESTORE = 0.5;
+	private static final double GIVE = 0.02;
+	private static final double RESTORE = 0.8;
 	/** The most closing speed the link puts on a pair in one tick, so a chain hauls and does not fling. */
-	private static final double FIX_MOST = 0.25;
+	private static final double FIX_MOST = 0.35;
 	/**
 	 * A cart with a chain held to it and nothing yet on the other end is on a leash: it comes
 	 * along after the hand holding the chain, slowly, once the chain is out to its length. The
@@ -94,11 +96,13 @@ public final class ChainLinks {
 	public static void register() {
 		UseEntityCallback.EVENT.register(ChainLinks::onUse);
 		ServerTickEvents.END_SERVER_TICK.register(ChainLinks::tickLeashes);
+		ServerTickEvents.START_LEVEL_TICK.register(ChainLinks::pullTrains);
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof AbstractMinecart cart) ChainVisual.forget(cart.getUUID());
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			pending.clear();
+			chained.clear();
 			ChainVisual.clear();
 		});
 	}
@@ -265,7 +269,10 @@ public final class ChainLinks {
 		return lean > 0 ? track : track.reverse();
 	}
 
-	/** Once a tick per cart, server side. Each link is worked once, from the cart with the lower id. */
+	/**
+	 * Once a tick per cart, server side, before it moves: a partner gone for good parts from
+	 * it, and a cart still chained is put down to be pulled at the start of the next tick.
+	 */
 	public static void tick(AbstractMinecart cart) {
 		if (!(cart.level() instanceof ServerLevel level)) return;
 		for (UUID partnerId : List.copyOf(linksOf(cart))) {
@@ -275,36 +282,107 @@ public final class ChainLinks {
 				ChainVisual.remove(cart.getUUID(), partnerId);
 				continue;
 			}
-			if (!partner.isAlive()) {
-				unlinkOne(level, cart, partnerId, true);
+			if (!partner.isAlive() || partner.distanceTo(cart) > REACH * 2) unlinkOne(level, cart, partnerId, true);
+		}
+		if (!linksOf(cart).isEmpty()) chained.computeIfAbsent(level, l -> ConcurrentHashMap.newKeySet()).add(cart.getUUID());
+	}
+
+	/** Carts with a chain on them, by world: the trains to pull at the start of each tick. */
+	private static final Map<ServerLevel, Set<UUID>> chained = new ConcurrentHashMap<>();
+	/** No train is longer than this; a longer walk is a fault, not a train. */
+	private static final int TRAIN_MOST = 256;
+
+	/**
+	 * Every train in the world, pulled as one thing, before any cart in it moves this tick. It
+	 * used to be worked a link at a time inside each cart's own tick, with some carts of the
+	 * train already moved that tick and some not, and each link knowing nothing of the next: a
+	 * long train took a link a tick to pass a pull down its length and surged like a spring.
+	 */
+	private static void pullTrains(ServerLevel level) {
+		Set<UUID> carts = chained.get(level);
+		if (carts == null) return;
+		Set<UUID> done = new HashSet<>();
+		for (UUID id : List.copyOf(carts)) {
+			if (done.contains(id)) continue;
+			if (!(level.getEntity(id) instanceof AbstractMinecart cart) || !cart.isAlive() || linksOf(cart).isEmpty()) {
+				carts.remove(id);
 				continue;
 			}
-			if (cart.getId() > partner.getId()) continue;
+			List<AbstractMinecart> train = train(level, cart);
+			for (AbstractMinecart member : train) done.add(member.getUUID());
+			boolean ring = train.size() > 2 && linked(train.getFirst(), train.getLast());
+			pull(train, ring);
+		}
+	}
 
+	/** The carts chained to this one that are here, alive. */
+	private static List<AbstractMinecart> partners(ServerLevel level, AbstractMinecart cart) {
+		List<AbstractMinecart> out = new ArrayList<>(2);
+		for (UUID id : linksOf(cart)) {
+			if (level.getEntity(id) instanceof AbstractMinecart partner && partner.isAlive()) out.add(partner);
+		}
+		return out;
+	}
+
+	/** The train this cart is in, in order from one end to the other; round a ring, from anywhere. */
+	private static List<AbstractMinecart> train(ServerLevel level, AbstractMinecart start) {
+		AbstractMinecart end = start;
+		AbstractMinecart before = null;
+		for (int i = 0; i < TRAIN_MOST; i++) {
+			AbstractMinecart next = null;
+			for (AbstractMinecart partner : partners(level, end)) if (partner != before) next = partner;
+			if (next == null || next == start) break;
+			before = end;
+			end = next;
+		}
+		List<AbstractMinecart> out = new ArrayList<>();
+		Set<UUID> seen = new HashSet<>();
+		AbstractMinecart at = end;
+		while (at != null && seen.add(at.getUUID()) && out.size() < TRAIN_MOST) {
+			out.add(at);
+			AbstractMinecart next = null;
+			for (AbstractMinecart partner : partners(level, at)) if (!seen.contains(partner.getUUID())) next = partner;
+			at = next;
+		}
+		return out;
+	}
+
+	/**
+	 * A rod, not a spring. The whole train runs at one speed along its track, the mean of its
+	 * carts' own, and whatever a link is off its length is closed on top of that. A spring with a
+	 * soft pull and a wide dead band had a pair surging back and forth on every start and stop.
+	 */
+	private static void pull(List<AbstractMinecart> train, boolean ring) {
+		int n = train.size();
+		if (n < 2) return;
+		Vec3[] ways = new Vec3[n];
+		double sum = 0;
+		for (int i = 0; i < n; i++) {
+			AbstractMinecart cart = train.get(i);
+			AbstractMinecart toward = i + 1 < n ? train.get(i + 1) : ring ? train.getFirst() : null;
+			Vec3 chord = toward != null ? toward.position().subtract(cart.position()) : cart.position().subtract(train.get(i - 1).position());
+			ways[i] = alongTrack(cart, chord.lengthSqr() > 1.0E-8 ? chord.normalize() : Vec3.ZERO);
+			sum += cart.getDeltaMovement().dot(ways[i]);
+		}
+		double speed = sum / n;
+		for (int i = 0; i < n; i++) {
+			AbstractMinecart cart = train.get(i);
+			cart.setDeltaMovement(cart.getDeltaMovement().add(ways[i].scale(speed - cart.getDeltaMovement().dot(ways[i]))));
+		}
+		for (int i = 0; i < (ring ? n : n - 1); i++) {
+			AbstractMinecart cart = train.get(i);
+			AbstractMinecart partner = train.get((i + 1) % n);
 			Vec3 gap = partner.position().subtract(cart.position());
 			double d = gap.length();
-			if (d > REACH * 2) {
-				unlinkOne(level, cart, partnerId, true);
-				continue;
-			}
-			// A rod, not a spring. Along the track the two move at one speed, the mean of
-			// their own, and whatever the gap is off its length is closed on top of that. A
-			// spring with a soft pull and a wide dead band had them surging back and forth on
-			// every start and stop.
 			if (d > 1.0E-4) {
 				Vec3 dir = gap.scale(1.0 / d);
-				Vec3 own = alongTrack(cart, dir);
-				Vec3 theirs = alongTrack(partner, dir);
 				double error = Math.abs(d - REST) <= GIVE ? 0.0 : d - REST;
-				double along = cart.getDeltaMovement().dot(own);
-				double partnerAlong = partner.getDeltaMovement().dot(theirs);
-				double mean = (along + partnerAlong) / 2.0;
 				double fix = Math.clamp(error * RESTORE, -FIX_MOST, FIX_MOST);
-				cart.setDeltaMovement(cart.getDeltaMovement().add(own.scale(mean + fix / 2.0 - along)));
-				partner.setDeltaMovement(partner.getDeltaMovement().add(theirs.scale(mean - fix / 2.0 - partnerAlong)));
+				cart.setDeltaMovement(cart.getDeltaMovement().add(alongTrack(cart, dir).scale(fix / 2.0)));
+				partner.setDeltaMovement(partner.getDeltaMovement().subtract(alongTrack(partner, dir).scale(fix / 2.0)));
 			}
-
-			ChainVisual.update(cart, partner, d);
+			if (cart.getId() < partner.getId()) ChainVisual.update(cart, partner, d);
+			else ChainVisual.update(partner, cart, d);
 		}
 	}
 }
