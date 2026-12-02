@@ -45,6 +45,8 @@ public final class MountedTrackPictured implements FabricClientGameTest {
 			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "mounted-track-side").toAbsolutePath());
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(-3.5, 1.2, 2.5), Vec3.atBottomCenterOf(base).add(0, 2.4, 2.5));
 			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "mounted-track-hanging").toAbsolutePath());
+			Pictures.look(server, Vec3.atBottomCenterOf(base).add(9.5, 1.6, 5.5), Vec3.atBottomCenterOf(base).add(9.5, 0, 2));
+			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "detector-activator").toAbsolutePath());
 		}
 	}
 
@@ -75,6 +77,15 @@ public final class MountedTrackPictured implements FabricClientGameTest {
 		level.setBlock(base.offset(3, 3, 0), wall(wall, WallTrack.DOWN_RIGHT), 2);
 		level.setBlock(base.offset(4, 3, 0), wall(wall, WallTrack.ALONG), 2);
 		level.setBlock(base.offset(5, 3, 0), wall(wall, WallTrack.ALONG), 2);
+
+		// Rails with something drawn between their sleepers, unlit and lit, flat and sloped, close up
+		for (int dx = 7; dx <= 12; dx++) for (int dz = 0; dz <= 4; dz++) level.setBlockAndUpdate(base.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+		level.setBlockAndUpdate(base.offset(8, 0, 0), Blocks.STONE.defaultBlockState());
+		level.setBlock(base.offset(8, 0, 1), Blocks.DETECTOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.DetectorRailBlock.SHAPE, RailShape.ASCENDING_NORTH), 2);
+		level.setBlock(base.offset(8, 0, 2), Blocks.DETECTOR_RAIL.defaultBlockState(), 2);
+		level.setBlock(base.offset(8, 0, 3), Blocks.DETECTOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.DetectorRailBlock.POWERED, true), 2);
+		level.setBlock(base.offset(10, 0, 2), Blocks.ACTIVATOR_RAIL.defaultBlockState(), 2);
+		level.setBlock(base.offset(10, 0, 3), Blocks.ACTIVATOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.PoweredRailBlock.POWERED, true), 2);
 
 		// A cart hanging under the ceiling with a rider, and one standing on the wall
 		var hanging = cart(level, new Vec3(base.getX() + 0.5, base.getY() + 3.2, base.getZ() + 2.5));

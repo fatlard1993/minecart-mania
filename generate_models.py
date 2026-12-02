@@ -72,17 +72,42 @@ def rail(x, base_y, rotation=None, overrun=0):
     return e
 
 
-def flat():
+def flat(fill=()):
     return {"ambientocclusion": False, "textures": {"particle": "#rail"},
-            "elements": [tie(z, 0) for z in TIES] + [rail(x, TIE_HEIGHT) for x in RAILS]}
+            "elements": [tie(z, 0) for z in TIES] + [gap(box, 0) for box in fill] + [rail(x, TIE_HEIGHT) for x in RAILS]}
 
 
-def raised(angle):
+def raised(angle, fill=()):
     # The same tilt vanilla gives its plane, applied to every box: the whole track leans as one
     rot = {"origin": [8, 9, 8], "axis": "x", "angle": angle, "rescale": True}
     return {"ambientocclusion": False, "textures": {"particle": "#rail"},
             "elements": [tie(z, 8, dict(rot)) for z in TIES]
+                        + [gap(box, 8, dict(rot)) for box in fill]
                         + [rail(x, 8 + TIE_HEIGHT, dict(rot), SLOPE_OVERRUN) for x in RAILS]}
+
+
+# What a rail's texture draws between the rails and between the sleepers, where the sleepers
+# and rails built as boxes leave nothing to draw it on: the detector's plate across the middle
+# gap, the activator's bar down the middle of three. Without these they showed only where they
+# ran under a sleeper, cut into strips. Each is (x from, x to, z from, z to) in texture pixels,
+# laid flush with the sleepers' tops. Hand-read from vanilla's textures, which are fixed art.
+GAP_FILLS = {
+    "detector_rail": [(5, 11, 7, 9)],
+    "activator_rail": [(7, 9, 3, 5), (7, 9, 7, 9), (7, 9, 11, 13)],
+}
+
+
+def gap(box, base_y, rotation=None):
+    x0, x1, z0, z1 = box
+    e = {"from": [x0, base_y, z0], "to": [x1, base_y + TIE_HEIGHT, z1],
+         "faces": {"up": {"uv": [x0, z0, x1, z1], "texture": "#rail"},
+                   "north": {"uv": [x0, z0, x1, z0 + 1], "texture": "#rail"},
+                   "south": {"uv": [x0, z1 - 1, x1, z1], "texture": "#rail"},
+                   "west": {"uv": [x0, z0, x0 + 1, z1], "texture": "#rail", "rotation": 90},
+                   "east": {"uv": [x1 - 1, z0, x1, z1], "texture": "#rail", "rotation": 90}}}
+    if rotation:
+        e["rotation"] = rotation
+    return e
 
 
 # The diagonal chord, for a curve sitting between two curves that join it. A staircase
@@ -854,6 +879,17 @@ def main():
     write(os.path.join(VANILLA, "models/block/rail_flat.json"), flat())
     write(os.path.join(VANILLA, "models/block/template_rail_raised_ne.json"), raised(45))
     write(os.path.join(VANILLA, "models/block/template_rail_raised_sw.json"), raised(-45))
+    # The rails with something between the sleepers get templates of their own with it filled
+    # in, and vanilla's models for them are pointed at those
+    for name, fill in GAP_FILLS.items():
+        write(os.path.join(MOD, "models/block/template_" + name + "_flat.json"), flat(fill))
+        write(os.path.join(MOD, "models/block/template_" + name + "_raised_ne.json"), raised(45, fill))
+        write(os.path.join(MOD, "models/block/template_" + name + "_raised_sw.json"), raised(-45, fill))
+        for on in ("", "_on"):
+            texture = "minecraft:block/" + name + on
+            for suffix, template in (("", "_flat"), ("_raised_ne", "_raised_ne"), ("_raised_sw", "_raised_sw")):
+                write(os.path.join(VANILLA, "models/block/" + name + on + suffix + ".json"),
+                      {"parent": NS + ":block/template_" + name + template, "textures": {"rail": texture}})
     # The curve is boxes now too, cut from the straight texture: the corner texture is a
     # picture of a bend, and a bend built out of straight pieces wants straight pixels.
     write(os.path.join(VANILLA, "models/block/rail_curved.json"), curved())
