@@ -49,7 +49,8 @@ public class CeilingRailBlock extends MountedRailBlock {
 		Vec3 a = Vec3.atLowerCornerOf(exits.getFirst());
 		Vec3 b = Vec3.atLowerCornerOf(exits.getSecond());
 		if (shape.isSlope()) {
-			Vec3 rise = a.y > 0 ? a.horizontal() : b.horizontal();
+			// Vanilla marks a slope's low exit as a block down; the other is the way it rises
+			Vec3 rise = a.y < 0 ? b.horizontal() : a.horizontal();
 			return TrackPath.line(BOTTOM.subtract(rise.scale(0.5)), TOP.add(rise.scale(0.5)), DOWN.add(rise).normalize());
 		}
 		return TrackPath.line(TOP.add(a.scale(0.5)), TOP.add(b.scale(0.5)), DOWN);
