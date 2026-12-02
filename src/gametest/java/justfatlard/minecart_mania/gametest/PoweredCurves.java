@@ -49,6 +49,7 @@ public final class PoweredCurves implements FabricClientGameTest {
 				attempt(out, () -> curves(level, base.offset(4, 0, 0), true));
 				attempt(out, () -> power(level, base.offset(8, 0, 0)));
 				attempt(out, () -> cycle(level, player, base.offset(16, 0, 0)));
+				attempt(out, () -> upTheWall(level, base.offset(20, 0, 0)));
 				return out;
 			});
 
@@ -133,6 +134,42 @@ public final class PoweredCurves implements FabricClientGameTest {
 		BlockState after = level.getBlockState(o);
 		check(after.is(Rails.CURVED_POWERED_RAIL) && after.getValue(CurvedPoweredRailBlock.SHAPE) == RailShape.NORTH_EAST,
 			"shift-clicking a powered rail at a corner never offered the curve: " + after);
+	}
+
+	/**
+	 * Powered rail along the floor north to a wall, up it and back along the ceiling, with
+	 * redstone under the far end of the floor run: power runs up the wall and over the ceiling,
+	 * and is gone from all of it when the redstone is.
+	 */
+	private static void upTheWall(ServerLevel level, BlockPos foot) {
+		for (BlockPos pos : BlockPos.betweenClosed(foot.offset(-1, -1, -2), foot.offset(1, 5, 4))) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+		for (int dz = 0; dz <= 3; dz++) {
+			level.setBlockAndUpdate(foot.offset(0, -1, dz), Blocks.STONE.defaultBlockState());
+			level.setBlockAndUpdate(foot.offset(0, 4, dz), Blocks.STONE.defaultBlockState());
+		}
+		for (int dy = 0; dy <= 3; dy++) level.setBlockAndUpdate(foot.offset(0, dy, -1), Blocks.STONE.defaultBlockState());
+		BlockState gold = Blocks.POWERED_RAIL.defaultBlockState().setValue(PoweredRailBlock.SHAPE, RailShape.NORTH_SOUTH);
+		var kind = MountedRails.kindOf(Blocks.POWERED_RAIL);
+		BlockState wall = kind.wall().defaultBlockState().setValue(justfatlard.minecart_mania.rail.WallRailBlock.FACING, Direction.NORTH);
+		var track = justfatlard.minecart_mania.rail.WallRailBlock.TRACK;
+		update(level, foot.south(3), gold);
+		update(level, foot.south(2), gold);
+		update(level, foot.south(), gold);
+		update(level, foot, wall.setValue(track, justfatlard.minecart_mania.rail.WallTrack.FROM_FLOOR));
+		update(level, foot.above(), wall.setValue(track, justfatlard.minecart_mania.rail.WallTrack.CLIMB));
+		update(level, foot.above(2), wall.setValue(track, justfatlard.minecart_mania.rail.WallTrack.CLIMB));
+		update(level, foot.above(3), wall.setValue(track, justfatlard.minecart_mania.rail.WallTrack.TO_CEILING));
+		update(level, foot.offset(0, 3, 1), kind.ceiling().defaultBlockState().setValue(justfatlard.minecart_mania.rail.CeilingRailBlock.TRACK, RailShape.NORTH_SOUTH));
+		List<BlockPos> line = List.of(foot.south(3), foot.south(2), foot.south(), foot, foot.above(), foot.above(2), foot.above(3), foot.offset(0, 3, 1));
+
+		level.setBlockAndUpdate(foot.offset(0, -1, 3), Blocks.REDSTONE_BLOCK.defaultBlockState());
+		for (BlockPos pos : line) {
+			check(level.getBlockState(pos).getValue(PoweredRailBlock.POWERED), "power from a floor run does not reach " + pos + " up the wall: " + level.getBlockState(pos));
+		}
+		level.setBlockAndUpdate(foot.offset(0, -1, 3), Blocks.STONE.defaultBlockState());
+		for (BlockPos pos : line) {
+			check(!level.getBlockState(pos).getValue(PoweredRailBlock.POWERED), "track up a wall stayed lit with the redstone gone, at " + pos);
+		}
 	}
 
 	/** Five powered rails on redstone running in from the east, a curve, and eight running on north; a cart rolling in slowly. */
