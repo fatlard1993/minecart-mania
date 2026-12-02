@@ -1,8 +1,5 @@
 package justfatlard.minecart_mania.rail;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +29,6 @@ import org.jspecify.annotations.Nullable;
  */
 public abstract class MountedRailBlock extends Block {
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-	private static final int POWER_REACH = 8;
 
 	private final Block floor;
 
@@ -90,28 +86,9 @@ public abstract class MountedRailBlock extends Block {
 
 	private void updatePower(BlockState state, Level level, BlockPos pos) {
 		if (level.isClientSide() || !state.hasProperty(POWERED)) return;
-		boolean powered = signalAlongLine(level, pos);
+		boolean powered = RailPower.reaches(level, pos, RailPower.REACH);
 		if (powered != state.getValue(POWERED)) {
 			level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_ALL);
 		}
-	}
-
-	/** Whether redstone reaches this rail: on it, or on a joined rail of its own kind within reach. */
-	private boolean signalAlongLine(Level level, BlockPos start) {
-		Set<BlockPos> seen = new HashSet<>();
-		ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
-		frontier.add(start);
-		seen.add(start);
-		for (int depth = 0; depth <= POWER_REACH && !frontier.isEmpty(); depth++) {
-			ArrayDeque<BlockPos> next = new ArrayDeque<>();
-			for (BlockPos pos : frontier) {
-				if (level.hasNeighborSignal(pos)) return true;
-				for (BlockPos joined : MountedRails.joinedNeighbours(level, pos)) {
-					if (level.getBlockState(joined).is(this) && seen.add(joined)) next.add(joined);
-				}
-			}
-			frontier = next;
-		}
-		return false;
 	}
 }

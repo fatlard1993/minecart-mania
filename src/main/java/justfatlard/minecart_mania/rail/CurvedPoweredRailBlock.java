@@ -1,8 +1,5 @@
 package justfatlard.minecart_mania.rail;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -31,14 +28,12 @@ import net.minecraft.world.level.block.state.properties.RailShape;
  * wall rail stands for its floor rail.
  *
  * <p>Not a {@code PoweredRailBlock}: that class fixes its shape to the straight ones and reads
- * them everywhere. It takes power the way one does, from redstone on it or along a line of
- * powered rail of its own kind, straight or curved, eight rails at most, passing only through
- * rails already powered.
+ * them everywhere. It takes power as {@link RailPower} says, along the line of powered track
+ * of its kind.
  */
 public class CurvedPoweredRailBlock extends BaseRailBlock {
 	public static final EnumProperty<RailShape> SHAPE = BlockStateProperties.RAIL_SHAPE;
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-	private static final int POWER_REACH = 8;
 
 	private final PoweredRailBlock straight;
 
@@ -91,42 +86,11 @@ public class CurvedPoweredRailBlock extends BaseRailBlock {
 
 	private void updatePower(BlockState state, Level level, BlockPos pos) {
 		if (level.isClientSide() || !state.is(this)) return;
-		boolean powered = level.hasNeighborSignal(pos) || signalAlongLine(level, pos, POWER_REACH);
+		boolean powered = RailPower.reaches(level, pos, RailPower.REACH);
 		if (powered != state.getValue(POWERED)) {
 			level.setBlockAndUpdate(pos, state.setValue(POWERED, powered));
 			level.updateNeighborsAt(pos.below(), this);
 		}
-	}
-
-	/**
-	 * Whether redstone reaches a powered rail of this kind joined to {@code start}, through
-	 * joined rails of the kind that are powered, within {@code reach} rails.
-	 */
-	public boolean signalAlongLine(Level level, BlockPos start, int reach) {
-		Set<BlockPos> seen = new HashSet<>();
-		ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
-		seen.add(start);
-		for (BlockPos joined : MountedRails.joinedNeighbours(level, start)) {
-			if (seen.add(joined)) frontier.add(joined);
-		}
-		for (int depth = 1; depth <= reach && !frontier.isEmpty(); depth++) {
-			ArrayDeque<BlockPos> next = new ArrayDeque<>();
-			for (BlockPos pos : frontier) {
-				BlockState state = level.getBlockState(pos);
-				if (!sameKind(state) || !state.getValue(POWERED)) continue;
-				if (level.hasNeighborSignal(pos)) return true;
-				for (BlockPos joined : MountedRails.joinedNeighbours(level, pos)) {
-					if (seen.add(joined)) next.add(joined);
-				}
-			}
-			frontier = next;
-		}
-		return false;
-	}
-
-	/** A powered rail of the same kind as this one, straight or curved. */
-	private boolean sameKind(BlockState state) {
-		return state.is(this) || state.is(straight);
 	}
 
 	@Override
