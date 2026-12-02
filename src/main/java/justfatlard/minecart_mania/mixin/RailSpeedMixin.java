@@ -10,7 +10,6 @@ import net.minecraft.world.entity.vehicle.minecart.MinecartBehavior;
 import net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,10 +24,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * <p>Three things, all on the new movement code. The speed cap is read from the rail the cart
  * is on instead of the world's one number. Vanilla asks "is this the gold powered rail" by
  * identity before it boosts or brakes, and that question is widened to any powered rail so the
- * copper one pushes too. And every block the cart steps onto during a tick is read through
- * {@link #minecartMania$switchUnderCart}, which lets a crossing or a junction set its own shape
- * for the cart about to cross it: the cart's own stepping loop is the only place that knows
- * which block is next, so the switch has to happen inside it.
+ * copper one and the curved ones push too. And every block the cart steps onto during a tick
+ * is read through {@link #minecartMania$switchUnderCart}, which lets a crossing or a junction
+ * set its own shape for the cart about to cross it: the cart's own stepping loop is the only
+ * place that knows which block is next, so the switch has to happen inside it.
  */
 @Mixin(NewMinecartBehavior.class)
 public abstract class RailSpeedMixin extends MinecartBehavior {
@@ -49,13 +48,13 @@ public abstract class RailSpeedMixin extends MinecartBehavior {
 	@Redirect(method = "calculateBoostTrackSpeed",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;is(Ljava/lang/Object;)Z"))
 	private boolean minecartMania$anyPoweredRailBoosts(BlockState state, Object block) {
-		return state.is((Block) block) || state.getBlock() instanceof PoweredRailBlock;
+		return state.is((Block) block) || Rails.isPowered(state);
 	}
 
 	@Redirect(method = "calculateHaltTrackSpeed",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;is(Ljava/lang/Object;)Z"))
 	private boolean minecartMania$anyPoweredRailHalts(BlockState state, Object block) {
-		return state.is((Block) block) || state.getBlock() instanceof PoweredRailBlock;
+		return state.is((Block) block) || Rails.isPowered(state);
 	}
 
 	@Redirect(method = "moveAlongTrack",

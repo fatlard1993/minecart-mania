@@ -73,6 +73,12 @@ public class Main implements ModInitializer {
 			PandoricalApi.content().registerItem(MOD_ID + ":" + name, new ItemRegistration()
 				.model(MOD_ID + ":item/" + name));
 		}
+		// Powered rails round a curve: blocks with no item of their own, which a powered rail
+		// turns into where it curves and drops as again
+		for (var curved : Map.of("curved_powered_rail", Rails.CURVED_POWERED_RAIL, "curved_copper_powered_rail", Rails.CURVED_COPPER_POWERED_RAIL).entrySet()) {
+			Registry.register(BuiltInRegistries.BLOCK, id(curved.getKey()), curved.getValue());
+			PandoricalApi.content().registerBlock(MOD_ID + ":" + curved.getKey(), new BlockRegistration().baseBlock("minecraft:powered_rail"));
+		}
 		// Rails on walls and ceilings: blocks with no item of their own, laid by the floor rail's
 		// item against a wall or a ceiling and dropping it again
 		for (var entry : MountedRails.BLOCKS.entrySet()) {

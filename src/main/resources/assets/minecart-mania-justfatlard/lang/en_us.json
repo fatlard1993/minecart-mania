@@ -15,5 +15,7 @@
   "block.minecart-mania-justfatlard.ceiling_wooden_rail": "Wooden Rail",
   "block.minecart-mania-justfatlard.wall_wooden_rail": "Wooden Rail",
   "block.minecart-mania-justfatlard.ceiling_copper_powered_rail": "Copper Powered Rail",
-  "block.minecart-mania-justfatlard.wall_copper_powered_rail": "Copper Powered Rail"
+  "block.minecart-mania-justfatlard.wall_copper_powered_rail": "Copper Powered Rail",
+  "block.minecart-mania-justfatlard.curved_powered_rail": "Powered Rail",
+  "block.minecart-mania-justfatlard.curved_copper_powered_rail": "Copper Powered Rail"
 }
