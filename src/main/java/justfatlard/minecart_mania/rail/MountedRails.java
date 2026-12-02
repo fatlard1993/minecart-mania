@@ -183,8 +183,9 @@ public final class MountedRails {
 		return out;
 	}
 
-	/** Every shape laying track beside this block could turn it to. */
+	/** Every shape laying track beside this block could turn it to. A junction keeps its own. */
 	private static List<BlockState> turnings(BlockState state) {
+		if (state.getBlock() instanceof SwitchingRailBlock) return List.of(state);
 		List<BlockState> out = shapes(state);
 		out.addAll(bends(state));
 		return out;
@@ -281,8 +282,9 @@ public final class MountedRails {
 	/**
 	 * Turn the track around a newly laid rail to meet it, where that joins a neighbour up more
 	 * than it was, and so on along the line from each one turned. A pinned rail keeps its shape.
-	 * A floor rail below the foot of a climb is turned into the bend up onto the wall, which is
-	 * the one way a floor rail changes block.
+	 * A floor rail turns among its own shapes, which is how one curves into the bend up a wall
+	 * that vanilla's shaping cannot see, and below the foot of a climb it is turned into the bend
+	 * itself, the one way a floor rail changes block.
 	 */
 	public static void joinNeighbours(ServerLevel level, BlockPos laid) {
 		joinNeighbours(level, laid, RESHAPE_REACH);
@@ -307,7 +309,7 @@ public final class MountedRails {
 		int now = joinedCount(level, pos, state);
 		BlockState best = state;
 		int bestCount = now;
-		for (BlockState option : isMounted(state) ? shapes(state) : bends(state)) {
+		for (BlockState option : turnings(state)) {
 			int count = joinedCount(level, pos, option);
 			if (count > bestCount) {
 				best = option;

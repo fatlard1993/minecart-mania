@@ -64,7 +64,7 @@ public final class RailCycling {
 		if (rail instanceof CrossRailBlock) return InteractionResult.PASS;
 
 		Property<RailShape> property = rail.getShapeProperty();
-		List<RailShape> options = candidates(level, pos, property);
+		List<RailShape> options = candidates(level, pos, state, property);
 		if (options.isEmpty() || options.equals(List.of(state.getValue(property)))) {
 			player.sendOverlayMessage(Component.literal("Only one way this rail can sit"));
 			return InteractionResult.SUCCESS;
@@ -99,16 +99,24 @@ public final class RailCycling {
 		return InteractionResult.SUCCESS;
 	}
 
-	/** The shapes whose both ends find a rail, at the exit or one block down from it. */
-	static List<RailShape> candidates(Level level, BlockPos pos, Property<RailShape> property) {
+	/**
+	 * The shapes whose both ends find a rail, at the exit or one block down from it, or wall or
+	 * ceiling track that end could meet.
+	 */
+	static List<RailShape> candidates(Level level, BlockPos pos, BlockState state, Property<RailShape> property) {
 		List<RailShape> options = new ArrayList<>();
 		for (RailShape shape : property.getPossibleValues()) {
 			Pair<Vec3i, Vec3i> exits = AbstractMinecart.exits(shape);
-			if (meetsRail(level, pos, exits.getFirst()) && meetsRail(level, pos, exits.getSecond())) {
+			List<TrackPath.End> ends = MountedRails.ends(state.setValue(property, shape), pos);
+			if (findsTrack(level, pos, exits.getFirst(), ends.getFirst()) && findsTrack(level, pos, exits.getSecond(), ends.getLast())) {
 				options.add(shape);
 			}
 		}
 		return options;
+	}
+
+	private static boolean findsTrack(Level level, BlockPos pos, Vec3i exit, TrackPath.End end) {
+		return meetsRail(level, pos, exit) || MountedRails.couldJoin(level, pos, end);
 	}
 
 	private static boolean meetsRail(Level level, BlockPos pos, Vec3i exit) {
