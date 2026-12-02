@@ -11,6 +11,7 @@
 			"justfatlard.minecart_mania.gametest.SmokeTest",
 			"justfatlard.minecart_mania.gametest.MountedTrackLays",
 			"justfatlard.minecart_mania.gametest.MountedTrackRides",
+			"justfatlard.minecart_mania.gametest.MountedTrackCorners",
 			"justfatlard.minecart_mania.gametest.MountedTrackPictured"
 		]
 	},
