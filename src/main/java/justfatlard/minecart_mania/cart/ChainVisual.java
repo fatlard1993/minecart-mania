@@ -34,20 +34,26 @@ final class ChainVisual {
 
 	private static final Map<String, Shape> shown = new ConcurrentHashMap<>();
 	private static final Set<String> hidden = ConcurrentHashMap.newKeySet();
-	/**
-	 * Where the chain runs, from the cart's own origin, which is the middle of its underside:
-	 * a quarter block down, so it hangs just under the floor of the cart where a coupling is.
-	 */
-	private static final double UNDER = -0.25;
+	/** Half a cart's height: its position is the middle of its underside, its middle this far above. */
+	private static final double HALF_HEIGHT = 0.35;
+	/** How far below a cart's middle, toward its track, the coupling is: on the floor, a quarter block above its underside. */
+	private static final double UNDER = 0.1;
+	private static final Vec3 UP = new Vec3(0, 1, 0);
 
 	static void update(AbstractMinecart head, AbstractMinecart tail, double distance) {
-		show(structureId(head.getUUID(), tail.getUUID()), head, tail.position().subtract(head.position()), distance);
+		show(structureId(head.getUUID(), tail.getUUID()), head, coupling(head), coupling(tail), distance);
 	}
 
 	/** The chain from a cart to the hand holding it. */
 	static void leash(AbstractMinecart cart, Entity holder, double distance) {
 		Vec3 hand = holder.position().add(0.0, holder.getBbHeight() * 0.6, 0.0);
-		show(leashId(cart.getUUID()), cart, hand.subtract(cart.position()), distance);
+		show(leashId(cart.getUUID()), cart, coupling(cart), hand, distance);
+	}
+
+	/** Where a chain is hooked on a cart: under its middle, under being toward the wall or ceiling it rides on. */
+	private static Vec3 coupling(AbstractMinecart cart) {
+		Vec3 up = SurfaceRide.upOf(cart);
+		return cart.position().add(0, HALF_HEIGHT, 0).subtract((up == null ? UP : up).scale(UNDER));
 	}
 
 	static void hideLeash(UUID cart) {
@@ -91,22 +97,33 @@ final class ChainVisual {
 	 * line and only re-laid when the count changed, which left it pointing wherever it had first
 	 * pointed, hanging in the air, until the count ticked over and it jumped.
 	 *
+	 * <p>The links are centred on the middle of the gap between the two couplings, so the chain
+	 * sits between the carts and not in either. Laid from the head's own position, as it was,
+	 * a chain standing upright between two carts on a climb filled the head cart from its floor
+	 * up, through the face of whoever rode in it.
+	 *
 	 * <p>A block hangs off the origin by its corner, and a chain block runs its chain through
 	 * the middle of the block, so the origin is set half a block to the side, turned with the
 	 * rest, to put the chain on the line itself.
 	 */
-	private static void show(String id, Entity head, Vec3 gap, double distance) {
+	private static void show(String id, Entity head, Vec3 from, Vec3 to, double distance) {
+		Vec3 gap = to.subtract(from);
+		Vec3 middle = from.add(gap.scale(0.5));
 		boolean upright = Math.abs(gap.y) > gap.horizontalDistance();
 		Shape want = new Shape(Math.max(1, (int) Math.ceil(distance) - 1), upright ? Direction.Axis.Y : Direction.Axis.X);
-		float yaw = upright ? 0.0F : (float) Math.toDegrees(Math.atan2(gap.z, gap.x));
-		double rad = Math.toRadians(yaw);
-		double ox = upright ? -0.5 : 0.5 * Math.sin(rad);
-		double oz = upright ? -0.5 : -0.5 * Math.cos(rad);
-		StructurePose pose = new StructurePose(head.getX() + ox, head.getY() + UNDER, head.getZ() + oz, yaw);
+		StructurePose pose;
+		if (upright) {
+			pose = new StructurePose(middle.x - 0.5, middle.y - want.links() / 2.0, middle.z - 0.5, 0.0F);
+		} else {
+			float yaw = (float) Math.toDegrees(Math.atan2(gap.z, gap.x));
+			double rad = Math.toRadians(yaw);
+			Vec3 start = middle.subtract(new Vec3(Math.cos(rad), 0, Math.sin(rad)).scale(want.links() / 2.0));
+			pose = new StructurePose(start.x + 0.5 * Math.sin(rad), middle.y - 0.5, start.z - 0.5 * Math.cos(rad), yaw);
+		}
 		Shape have = shown.get(id);
 		if (have == null || !have.equals(want)) {
 			if (have != null) PandoricalApi.structures().despawn(id);
-			PandoricalApi.structures().spawn(head, id, links(want, gap.y < 0), pose);
+			PandoricalApi.structures().spawn(head, id, links(want), pose);
 			shown.put(id, want);
 			hidden.remove(id);
 		} else {
@@ -130,12 +147,12 @@ final class ChainVisual {
 		return Main.MOD_ID + ":chain/" + head + "/" + tail;
 	}
 
-	/** One chain block per block of gap, along the structure's x, or straight up or down. */
-	private static List<BlockEntry> links(Shape shape, boolean downward) {
+	/** One chain block per block of gap, along the structure's x, or straight up. */
+	private static List<BlockEntry> links(Shape shape) {
 		BlockState chain = Blocks.IRON_CHAIN.defaultBlockState().setValue(BlockStateProperties.AXIS, shape.axis());
 		List<BlockEntry> out = new ArrayList<>();
 		for (int i = 0; i < shape.links(); i++) {
-			RelPos at = shape.axis() == Direction.Axis.Y ? new RelPos(0, downward ? -i : i, 0) : new RelPos(i, 0, 0);
+			RelPos at = shape.axis() == Direction.Axis.Y ? new RelPos(0, i, 0) : new RelPos(i, 0, 0);
 			out.add(new BlockEntry(at, chain));
 		}
 		return out;
