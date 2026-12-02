@@ -3,8 +3,10 @@ package justfatlard.minecart_mania.rail;
 import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import justfatlard.minecart_mania.Main;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
@@ -287,17 +289,40 @@ public final class MountedRails {
 	 * itself, the one way a floor rail changes block.
 	 */
 	public static void joinNeighbours(ServerLevel level, BlockPos laid) {
-		joinNeighbours(level, laid, RESHAPE_REACH);
+		Set<BlockPos> turned = new LinkedHashSet<>();
+		reshaping++;
+		try {
+			joinNeighbours(level, laid, RESHAPE_REACH, turned);
+		} finally {
+			reshaping--;
+		}
+		if (reshaping > 0) return;
+		for (BlockPos pos : turned) level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
 	}
 
 	/** How far one rail laid turns the track along from it: a climb laid top down, and then some. */
 	private static final int RESHAPE_REACH = 16;
 
-	private static void joinNeighbours(ServerLevel level, BlockPos laid, int reach) {
+	/** How deep in turning track to meet a rail laid the server thread is. */
+	private static int reshaping;
+
+	/**
+	 * Whether track is being turned to meet a rail laid. Partway through, a bend can look as if
+	 * it leads nowhere only because the rail it leads to has not been turned yet; whether it
+	 * really does is asked again of every block beside the turned ones once the turning is done.
+	 */
+	public static boolean reshaping() {
+		return reshaping > 0;
+	}
+
+	private static void joinNeighbours(ServerLevel level, BlockPos laid, int reach, Set<BlockPos> turned) {
 		if (reach <= 0) return;
 		for (TrackPath.End end : ends(level.getBlockState(laid), laid)) {
 			for (BlockPos there : touching(end.point())) {
-				if (!there.equals(laid) && reshape(level, there)) joinNeighbours(level, there, reach - 1);
+				if (!there.equals(laid) && reshape(level, there)) {
+					turned.add(there.immutable());
+					joinNeighbours(level, there, reach - 1, turned);
+				}
 			}
 		}
 	}

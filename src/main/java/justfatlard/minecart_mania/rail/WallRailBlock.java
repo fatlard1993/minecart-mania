@@ -73,7 +73,7 @@ public class WallRailBlock extends MountedRailBlock {
 	private boolean straighten(BlockState state, ServerLevel level, BlockPos pos) {
 		WallTrack track = state.getValue(TRACK);
 		if (track != WallTrack.FROM_FLOOR && track != WallTrack.TO_CEILING) return false;
-		if (RailPins.isPinned(level, pos)) return false;
+		if (RailPins.isPinned(level, pos) || MountedRails.reshaping()) return false;
 		TrackPath.End bentTo = path(state).offset(pos).ends().getLast();
 		if (MountedRails.joinedAt(level, pos, bentTo) != null) return false;
 		level.setBlock(pos, track == WallTrack.FROM_FLOOR ? floor().defaultBlockState() : state.setValue(TRACK, WallTrack.CLIMB), Block.UPDATE_ALL);
