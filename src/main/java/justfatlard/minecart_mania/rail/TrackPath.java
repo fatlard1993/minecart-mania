@@ -12,21 +12,36 @@ import org.jspecify.annotations.Nullable;
  * <p>A path is straight, or a quarter circle about {@code centre}: the bends from floor to wall
  * and wall to ceiling are the only arcs, and on an arc the cart's side is always toward the
  * centre. Curves within one face are straight chords, as vanilla moves a cart round a floor
- * curve.
+ * curve. Over an outside edge there is no path at all: the ends of the two blocks meet on the
+ * edge and the cart turns over it there.
  */
 public record TrackPath(Vec3 from, Vec3 to, Vec3 fromUp, Vec3 toUp, @Nullable Vec3 centre) {
 
-	/** One end of a path: where it meets the next block, and which side of it the cart is on. */
-	public record End(Vec3 point, Vec3 up) {
+	/**
+	 * One end of a path: where it meets the next block, which side of it the cart is on, and
+	 * which way the track leaves its block there.
+	 */
+	public record End(Vec3 point, Vec3 up, Vec3 out) {
 		private static final double SAME = 1.0E-6;
 
-		/** Two ends join where they are the same point with the cart on the same side of both. */
+		/**
+		 * Two ends join where they are the same point, with the cart on the same side of both, or
+		 * where the track wraps over an outside edge of a block: each end's cart side then points
+		 * the way the other end's track leaves. An inside corner, where each points back into the
+		 * other's block, does not join; it needs a bend.
+		 */
 		public boolean meets(End other) {
-			return point.distanceToSqr(other.point) < SAME && up.dot(other.up) > 0.5;
+			if (point.distanceToSqr(other.point) >= SAME) return false;
+			return up.dot(other.up) > 0.5 || wrapsOver(other);
+		}
+
+		/** Whether this end and that one meet over an outside edge, the cart turning about it. */
+		public boolean wrapsOver(End other) {
+			return point.distanceToSqr(other.point) < SAME && up.dot(other.out) > 0.9 && other.up.dot(out) > 0.9;
 		}
 
 		public End offset(BlockPos pos) {
-			return new End(point.add(pos.getX(), pos.getY(), pos.getZ()), up);
+			return new End(point.add(pos.getX(), pos.getY(), pos.getZ()), up, out);
 		}
 	}
 
@@ -39,7 +54,7 @@ public record TrackPath(Vec3 from, Vec3 to, Vec3 fromUp, Vec3 toUp, @Nullable Ve
 	}
 
 	public List<End> ends() {
-		return List.of(new End(from, fromUp), new End(to, toUp));
+		return List.of(new End(from, fromUp, tangent(0).reverse()), new End(to, toUp, tangent(1)));
 	}
 
 	public TrackPath offset(BlockPos pos) {

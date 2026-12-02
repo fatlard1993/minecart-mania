@@ -1,5 +1,6 @@
 package justfatlard.minecart_mania.cart;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,8 +37,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A cart is taken on when vanilla finds no floor rail under it and there is mounted track
  * where it is, which is how a cart rolling off a floor rail onto the bend up a wall comes in.
- * It is handed back on reaching a floor rail, moving along it. At the end of a line it stops,
- * as at buffers.
+ * It is handed back on reaching a floor rail, moving along it. Where the track wraps over the
+ * edge of a block, the top of a climb onto a floor rail on top of the wall, the cart turns over
+ * the edge and runs on level; one running off a floor rail there is taken over and down. At the
+ * end of a line it stops, as at buffers.
  *
  * <p>Whatever else changes the cart's motion in its tick (the handbrake, a chain, a furnace) has
  * done so before this runs; the part of that motion along the track is the cart's speed.
@@ -120,9 +123,39 @@ public final class SurfaceRide {
 	public static boolean catchCart(AbstractMinecart cart, ServerLevel level) {
 		if (continueRide(cart, level)) return true;
 		Ride ride = locate(cart, level);
+		if (ride == null) ride = overTheEdge(cart, level);
 		if (ride == null) return false;
 		drive(cart, level, ride);
 		return true;
+	}
+
+	/**
+	 * A cart that has just run off the end of a floor rail where the track wraps over the edge of
+	 * the block, down its side: it is put at the top of the mounted track there, its speed turned
+	 * to run down it. Found from where it was a tick ago, since a fast cart is well past the edge.
+	 */
+	private static @Nullable Ride overTheEdge(AbstractMinecart cart, ServerLevel level) {
+		Vec3 moving = cart.getDeltaMovement();
+		if (moving.horizontalDistanceSqr() < 1.0E-6) return null;
+		BlockPos was = BlockPos.containing(cart.position().subtract(moving));
+		for (BlockPos pos : new BlockPos[] {was, was.below()}) {
+			BlockState state = level.getBlockState(pos);
+			if (!(state.getBlock() instanceof BaseRailBlock)) continue;
+			for (TrackPath.End end : MountedRails.ends(state, pos)) {
+				if (moving.dot(end.out()) <= 0) continue;
+				BlockPos next = MountedRails.joinedAt(level, pos, end);
+				BlockState nextState = next == null ? null : level.getBlockState(next);
+				if (nextState == null || !(nextState.getBlock() instanceof MountedRailBlock mounted)) continue;
+				TrackPath path = mounted.path(nextState).offset(next);
+				List<TrackPath.End> ends = path.ends();
+				int at = ends.getFirst().wrapsOver(end) ? 0 : ends.getLast().wrapsOver(end) ? 1 : -1;
+				if (at < 0) continue;
+				Vec3 inward = ends.get(at).out().reverse();
+				cart.setDeltaMovement(inward.scale(moving.horizontalDistance()));
+				return new Ride(next.immutable(), at, 0);
+			}
+		}
+		return null;
 	}
 
 	/** A cart gone, broken or unloaded, is let go; one loaded again finds its place from where it stands. */
@@ -211,15 +244,20 @@ public final class SurfaceRide {
 				start = cart.position();
 				TrackPath nextPath = mounted.path(nextState).offset(next);
 				boolean fromStart = nextPath.ends().getFirst().meets(end);
+				int nextDirection = fromStart ? 1 : -1;
 				// The push carries on the same way along the track, whichever way the next block runs
-				if (push != 0 && path.tangent(t).dot(nextPath.tangent(fromStart ? 0 : 1)) < 0) push = -push;
+				push *= direction * nextDirection;
 				block = next;
 				path = nextPath;
 				t = fromStart ? 0 : 1;
-				direction = fromStart ? 1 : -1;
+				direction = nextDirection;
 				state = nextState;
 			} else if (nextState != null && nextState.getBlock() instanceof BaseRailBlock) {
-				handOff = path.tangent(t).scale(direction);
+				// Into the floor rail the way its own end points in, which over the top of a wall
+				// is level though the climb was going straight up
+				for (TrackPath.End theirs : MountedRails.ends(nextState, next)) {
+					if (theirs.meets(end)) handOff = theirs.out().reverse();
+				}
 				break;
 			} else {
 				// The end of the line: the cart stops there, as at buffers
@@ -230,17 +268,15 @@ public final class SurfaceRide {
 
 		if (handOff != null) {
 			// Onto a floor rail, moving along it, a hair inside its block so vanilla finds it there
-			Vec3 along = new Vec3(handOff.x, 0, handOff.z).normalize();
-			Vec3 at = path.at(t).add(0, 0.1, 0).add(along.scale(1.0E-3));
+			Vec3 at = path.at(t).add(0, 0.1, 0).add(handOff.scale(1.0E-3));
 			cart.noPhysics = true;
 			cart.move(MoverType.SELF, at.subtract(cart.position()));
 			cart.noPhysics = false;
-			cart.setDeltaMovement(along.scale(Math.abs(speed)));
+			cart.setDeltaMovement(handOff.scale(Math.abs(speed)));
 			if (cart instanceof MinecartFurnace furnace && push != 0) {
 				// Off onto the floor pushing the way it was pushing along the track, which after a
 				// climb and a ceiling may be nothing like the way it was pushing when it got on
-				Vec3 pushing = path.tangent(t).scale(push);
-				furnace.push = new Vec3(pushing.x, 0, pushing.z).normalize();
+				furnace.push = handOff.scale(push * direction);
 			}
 			RIDES.remove(cart.getUUID());
 			PandoricalApi.entityOrientations().clear(cart);
