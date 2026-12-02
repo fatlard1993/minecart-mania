@@ -102,6 +102,13 @@ public final class SurfaceRide {
 		return path == null ? null : path.tangent(ride.t());
 	}
 
+	/** Which way the top of a cart on mounted track faces; null off it. */
+	public static @Nullable Vec3 upOf(AbstractMinecart cart) {
+		Ride ride = RIDES.get(cart.getUUID());
+		TrackPath path = ride == null ? null : pathAt(cart, ride);
+		return path == null ? null : path.up(ride.t());
+	}
+
 	private static @Nullable TrackPath pathAt(AbstractMinecart cart, Ride ride) {
 		BlockState state = cart.level().getBlockState(ride.block());
 		if (!(state.getBlock() instanceof MountedRailBlock mounted)) return null;
