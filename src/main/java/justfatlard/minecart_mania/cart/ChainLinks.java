@@ -244,6 +244,27 @@ public final class ChainLinks {
 		if (!linksOf(cart).isEmpty()) unlink(level, cart, true);
 	}
 
+	/**
+	 * The way a cart runs on its track, turned to lean toward {@code dir}, which runs from one
+	 * end of the chain to the other: what the chain moves it along. Pulled straight along the
+	 * chain instead, where the chain cuts a corner, from the floor up a wall, part of every pull
+	 * points off the track and the track throws it away; a long train, a link always on the
+	 * corner, lost speed every tick of the climb until it stalled. A cart with no way to tell,
+	 * standing still on a floor rail or off the track, is moved along the chain, and so is one
+	 * whose track runs almost across it.
+	 */
+	private static Vec3 alongTrack(AbstractMinecart cart, Vec3 dir) {
+		Vec3 track = SurfaceRide.tangentOf(cart);
+		if (track == null) {
+			Vec3 moving = cart.getDeltaMovement();
+			if (!cart.isOnRails() || moving.lengthSqr() < 1.0E-6) return dir;
+			track = moving.normalize();
+		}
+		double lean = track.dot(dir);
+		if (Math.abs(lean) < 0.2) return dir;
+		return lean > 0 ? track : track.reverse();
+	}
+
 	/** Once a tick per cart, server side. Each link is worked once, from the cart with the lower id. */
 	public static void tick(AbstractMinecart cart) {
 		if (!(cart.level() instanceof ServerLevel level)) return;
@@ -266,20 +287,21 @@ public final class ChainLinks {
 				unlinkOne(level, cart, partnerId, true);
 				continue;
 			}
-			// A rod, not a spring. Along the chain the two move at one speed, the mean of
-			// their own, and whatever the gap is off its length is closed on top of that. Across
-			// the chain each keeps its own way, which on a curve is its own rail. A spring with
-			// a soft pull and a wide dead band had them surging back and forth on every start
-			// and stop.
+			// A rod, not a spring. Along the track the two move at one speed, the mean of
+			// their own, and whatever the gap is off its length is closed on top of that. A
+			// spring with a soft pull and a wide dead band had them surging back and forth on
+			// every start and stop.
 			if (d > 1.0E-4) {
 				Vec3 dir = gap.scale(1.0 / d);
+				Vec3 own = alongTrack(cart, dir);
+				Vec3 theirs = alongTrack(partner, dir);
 				double error = Math.abs(d - REST) <= GIVE ? 0.0 : d - REST;
-				double along = cart.getDeltaMovement().dot(dir);
-				double partnerAlong = partner.getDeltaMovement().dot(dir);
+				double along = cart.getDeltaMovement().dot(own);
+				double partnerAlong = partner.getDeltaMovement().dot(theirs);
 				double mean = (along + partnerAlong) / 2.0;
 				double fix = Math.clamp(error * RESTORE, -FIX_MOST, FIX_MOST);
-				cart.setDeltaMovement(cart.getDeltaMovement().add(dir.scale(mean + fix / 2.0 - along)));
-				partner.setDeltaMovement(partner.getDeltaMovement().add(dir.scale(mean - fix / 2.0 - partnerAlong)));
+				cart.setDeltaMovement(cart.getDeltaMovement().add(own.scale(mean + fix / 2.0 - along)));
+				partner.setDeltaMovement(partner.getDeltaMovement().add(theirs.scale(mean - fix / 2.0 - partnerAlong)));
 			}
 
 			ChainVisual.update(cart, partner, d);

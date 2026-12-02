@@ -91,9 +91,21 @@ public final class SurfaceRide {
 	public static @Nullable Vec3 pushAlong(AbstractMinecart cart) {
 		Ride ride = RIDES.get(cart.getUUID());
 		if (ride == null || ride.push() == 0) return null;
+		TrackPath path = pathAt(cart, ride);
+		return path == null ? null : path.tangent(ride.t()).scale(ride.push());
+	}
+
+	/** The way the track runs under a cart on mounted track, toward its path's far end; null off it. */
+	public static @Nullable Vec3 tangentOf(AbstractMinecart cart) {
+		Ride ride = RIDES.get(cart.getUUID());
+		TrackPath path = ride == null ? null : pathAt(cart, ride);
+		return path == null ? null : path.tangent(ride.t());
+	}
+
+	private static @Nullable TrackPath pathAt(AbstractMinecart cart, Ride ride) {
 		BlockState state = cart.level().getBlockState(ride.block());
 		if (!(state.getBlock() instanceof MountedRailBlock mounted)) return null;
-		return mounted.path(state).offset(ride.block()).tangent(ride.t()).scale(ride.push());
+		return mounted.path(state).offset(ride.block());
 	}
 
 	/** The furnace's Turn around: on mounted track the push it keeps turns too. */
