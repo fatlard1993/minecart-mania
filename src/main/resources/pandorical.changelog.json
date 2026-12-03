@@ -3,6 +3,22 @@
     "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
   ],
   "versions": {
+    "1.2.2": [
+      "A floor rail curves into the bend up a wall, laid before or after it, and shift-clicking offers the curve.",
+      "A bend laid as the top corner of a small loop stays a bend.",
+      "Track wraps over the outside edge of a block: up a wall onto the floor on top, round a pillar, off a ceiling up its block's side.",
+      "Tests a floor curve into a bend, the smallest loop laid by hand, and track over the top of a wall laid and ridden both ways.",
+      "Tests a chained train of three carts run at an iron wall and over its top.",
+      "A chained train of more than two carts gets up a wall: the chain moves each cart along its own track.",
+      "The chain between carts hangs between them, under each cart toward its track, not through the rider of a cart on a wall.",
+      "Powered rails curve: gold and copper, laid round a corner or shift-clicked to it.",
+      "Power runs along powered track from the floor up a wall and over a ceiling, and back.",
+      "A rail held against a wall or ceiling rail carries its line on into the next block, wall or no wall behind it.",
+      "A chained train holds together as one thing: pulled whole at the start of each tick, at one speed along its track.",
+      "The detector rail's plate and the activator rail's bar are whole again, not cut into strips at the sleepers.",
+      "Upside-down track slopes up a step in a ceiling whichever way it rises, not only south and east.",
+      "Tests the rider's own view carried round a floor curve, and round a loop up a wall and over a ceiling without a jump."
+    ],
     "1.2.1": [
       "A climb joins the floor however it is laid: looking straight at the wall, or from the top down.",
       "A slope joins wall and ceiling track and the rails at its foot and head.",
