@@ -132,7 +132,7 @@ public class Main implements ModInitializer {
 			.build();
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tabKey, tab);
 
-		System.out.println("[" + MOD_ID + "] Loaded");
+		LOGGER.info("Loaded");
 	}
 
 	private static void block(String name, Block block, String base) {
