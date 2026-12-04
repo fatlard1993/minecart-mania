@@ -15,6 +15,7 @@
     "CraftingRemainderMixin",
     "LobbedTntMixin",
     "TrainShotMixin",
+    "DispenseMethodAccess",
     "ContainerCartMixin",
     "ChainPushMixin",
     "ChainBreakMixin",
