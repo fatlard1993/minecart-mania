@@ -84,7 +84,7 @@ public final class DispenserCartWork implements FabricClientGameTest {
 		MinecartChest cart = level.getEntitiesOfClass(MinecartChest.class, new AABB(o).inflate(1)).stream()
 			.findFirst().orElseThrow(() -> new AssertionError("the dispenser cart item put no cart on the rail"));
 		cart.setItem(0, new ItemStack(Items.BONE_MEAL, BONE_MEAL));
-		WorkingCarts.change(cart, w -> new WorkingCarts.Work(w.kind(), WorkingCarts.Side.RIGHT, 2));
+		WorkingCarts.change(cart, w -> w.withSide(WorkingCarts.Side.RIGHT).withInterval(2));
 		cart.setDeltaMovement(new Vec3(0, 0, -0.3));
 		return cart.getId();
 	}

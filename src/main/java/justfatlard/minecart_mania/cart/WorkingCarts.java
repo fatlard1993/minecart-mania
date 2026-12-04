@@ -105,13 +105,42 @@ public final class WorkingCarts {
 		}
 	}
 
-	/** What the cart is for, which way it faces its work, and how often, in blocks of travel. */
-	public record Work(Kind kind, Side side, int interval) {
+	/** What sets a cart to work: so many blocks of travel, or a powered activator rail under it. */
+	public enum Trigger implements StringRepresentable {
+		DISTANCE, REDSTONE;
+
+		public static final Codec<Trigger> CODEC = StringRepresentable.fromEnum(Trigger::values);
+
+		@Override
+		public String getSerializedName() {
+			return name().toLowerCase();
+		}
+	}
+
+	/**
+	 * What the cart is for, which way it faces its work, how often in blocks of travel, and
+	 * whether it goes by that count or by redstone. Carts saved before there was a choice go by
+	 * the count, as they always did.
+	 */
+	public record Work(Kind kind, Side side, int interval, Trigger trigger) {
 		public static final Codec<Work> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Kind.CODEC.fieldOf("kind").forGetter(Work::kind),
 			Side.CODEC.fieldOf("side").forGetter(Work::side),
-			Codec.INT.fieldOf("interval").forGetter(Work::interval)
+			Codec.INT.fieldOf("interval").forGetter(Work::interval),
+			Trigger.CODEC.optionalFieldOf("trigger", Trigger.DISTANCE).forGetter(Work::trigger)
 		).apply(i, Work::new));
+
+		public Work withSide(Side side) {
+			return new Work(kind, side, interval, trigger);
+		}
+
+		public Work withInterval(int interval) {
+			return new Work(kind, side, Math.clamp(interval, 1, 64), trigger);
+		}
+
+		public Work withTrigger(Trigger trigger) {
+			return new Work(kind, side, interval, trigger);
+		}
 	}
 
 	private static final AttachmentType<Work> WORK = AttachmentRegistry.createPersistent(
@@ -129,6 +158,10 @@ public final class WorkingCarts {
 	 * A wobble never takes a cart further than a block from where it stopped.
 	 */
 	private static final Map<UUID, BlockPos> lastActed = new ConcurrentHashMap<>();
+	/** The game tick each cart last stood on a powered activator rail; gone once it stands on an unpowered one. */
+	private static final Map<UUID, Long> poweredAt = new ConcurrentHashMap<>();
+	/** Carts that have worked for the power they are under, and wait for it to drop before working again. */
+	private static final java.util.Set<UUID> workedOnPower = ConcurrentHashMap.newKeySet();
 
 	/** Blocks along the rails a rail layer will look past its own train for the end of the line. */
 	private static final int TRAIN_REACH = 8;
@@ -176,10 +209,13 @@ public final class WorkingCarts {
 	public static void register() {
 		var screens = PandoricalApi.screens();
 		for (Side side : Side.values()) {
-			screens.onAction(SCREEN, "side_" + side.getSerializedName(), (player, data) -> with(player, w -> new Work(w.kind(), side, w.interval())));
+			screens.onAction(SCREEN, "side_" + side.getSerializedName(), (player, data) -> with(player, w -> w.withSide(side)));
 		}
-		screens.onAction(SCREEN, "less", (player, data) -> with(player, w -> new Work(w.kind(), w.side(), Math.max(1, w.interval() - 1))));
-		screens.onAction(SCREEN, "more", (player, data) -> with(player, w -> new Work(w.kind(), w.side(), Math.min(64, w.interval() + 1))));
+		for (Trigger trigger : Trigger.values()) {
+			screens.onAction(SCREEN, "trigger_" + trigger.getSerializedName(), (player, data) -> with(player, w -> w.withTrigger(trigger)));
+		}
+		screens.onAction(SCREEN, "less", (player, data) -> with(player, w -> w.withInterval(w.interval() - 1)));
+		screens.onAction(SCREEN, "more", (player, data) -> with(player, w -> w.withInterval(w.interval() + 1)));
 		screens.onClose(SCREEN, player -> open.remove(player.getUUID()));
 	}
 
@@ -211,7 +247,14 @@ public final class WorkingCarts {
 			updates.add(new ComponentUpdate("side_" + side.getSerializedName(),
 				Map.of(ComponentType.PROP_STYLE, side == work.side() ? "accepted" : "default")));
 		}
-		updates.add(new ComponentUpdate("interval", Map.of("text", "Every " + work.interval() + " blocks")));
+		for (Trigger trigger : Trigger.values()) {
+			updates.add(new ComponentUpdate("trigger_" + trigger.getSerializedName(),
+				Map.of(ComponentType.PROP_STYLE, trigger == work.trigger() ? "accepted" : "default")));
+		}
+		boolean counting = work.trigger() == Trigger.DISTANCE;
+		updates.add(new ComponentUpdate("interval", Map.of("text", whenText(work))));
+		updates.add(new ComponentUpdate("less", Map.of(ComponentType.PROP_VISIBLE, String.valueOf(counting))));
+		updates.add(new ComponentUpdate("more", Map.of(ComponentType.PROP_VISIBLE, String.valueOf(counting))));
 		PandoricalApi.screens().update(player, SCREEN, updates);
 	}
 
@@ -222,7 +265,7 @@ public final class WorkingCarts {
 		open.put(player.getUUID(), cart.getUUID());
 
 		int width = 176;
-		int chestY = 62;
+		int chestY = 82;
 		int packY = chestY + 3 * 18 + 16;
 		int height = packY + 3 * 18 + 4 + 18 + 8;
 		// The id is what the client matches a redraw against, and the builder mints its own
@@ -239,9 +282,17 @@ public final class WorkingCarts {
 				ComponentType.PROP_STYLE, side == work.side() ? "accepted" : "default"));
 			x += 40;
 		}
-		screen.text("interval", 8, 42, Map.of("text", "Every " + work.interval() + " blocks", "color", "#404040"));
-		screen.button("less", 112, 38, 24, 16, Map.of(ComponentType.PROP_LABEL, "-"));
-		screen.button("more", 144, 38, 24, 16, Map.of(ComponentType.PROP_LABEL, "+"));
+		x = 8;
+		for (Trigger trigger : Trigger.values()) {
+			screen.button("trigger_" + trigger.getSerializedName(), x, 38, 78, 16, Map.of(
+				ComponentType.PROP_LABEL, trigger == Trigger.DISTANCE ? "Distance" : "Redstone",
+				ComponentType.PROP_STYLE, trigger == work.trigger() ? "accepted" : "default"));
+			x += 82;
+		}
+		boolean counting = work.trigger() == Trigger.DISTANCE;
+		screen.text("interval", 8, 62, Map.of("text", whenText(work), "color", "#404040"));
+		screen.button("less", 112, 58, 24, 16, Map.of(ComponentType.PROP_LABEL, "-", ComponentType.PROP_VISIBLE, String.valueOf(counting)));
+		screen.button("more", 144, 58, 24, 16, Map.of(ComponentType.PROP_LABEL, "+", ComponentType.PROP_VISIBLE, String.valueOf(counting)));
 
 		screen.inventoryGrid("chest", 8, chestY, 3, 9, 0);
 		screen.text("pack_label", 8, packY - 12, Map.of("text", "Inventory", "color", "#404040"));
@@ -250,8 +301,21 @@ public final class WorkingCarts {
 		PandoricalApi.screens().openContainer(player, screen.build(), cart, java.util.Set.of());
 	}
 
+	private static String whenText(Work work) {
+		return work.trigger() == Trigger.DISTANCE ? "Every " + work.interval() + " blocks" : "On a powered activator rail";
+	}
+
 	public static void forget(AbstractMinecart cart) {
 		lastActed.remove(cart.getUUID());
+		poweredAt.remove(cart.getUUID());
+		workedOnPower.remove(cart.getUUID());
+	}
+
+	/** An activator rail under a cart, powered or not; called every tick the cart is on one. */
+	public static void activate(AbstractMinecart cart, boolean powered) {
+		if (!(cart.level() instanceof ServerLevel level) || workOf(cart) == null) return;
+		if (powered) poweredAt.put(cart.getUUID(), level.getGameTime());
+		else poweredAt.remove(cart.getUUID());
 	}
 
 	/** A player who leaves with the controls open never sends their close. */
@@ -262,6 +326,8 @@ public final class WorkingCarts {
 	public static void clear() {
 		open.clear();
 		lastActed.clear();
+		poweredAt.clear();
+		workedOnPower.clear();
 	}
 
 	/** Once a tick, server side. */
@@ -285,18 +351,41 @@ public final class WorkingCarts {
 			lastActed.remove(cart.getUUID());
 			return;
 		}
-		BlockPos here = cart.getCurrentBlockPosOrRailBelow();
-		BlockPos from = lastActed.putIfAbsent(cart.getUUID(), here);
-		if (from == null) return;
-		// Along the rails a curve is an L, and an L's length is its two legs.
-		int travelled = Math.abs(here.getX() - from.getX()) + Math.abs(here.getZ() - from.getZ());
-		if (travelled < work.interval()) return;
-		lastActed.put(cart.getUUID(), here);
+		if (work.trigger() == Trigger.REDSTONE ? !poweredUp(level, cart) : !travelledFar(cart, work)) return;
 		if (work.kind() == Kind.DROPPER) {
 			lay(level, chest, work);
 		} else {
 			throwOne(level, chest, work);
 		}
+	}
+
+	/** Whether the cart has come as far as its interval since it last worked, starting the count again if so. */
+	private static boolean travelledFar(AbstractMinecart cart, Work work) {
+		BlockPos here = cart.getCurrentBlockPosOrRailBelow();
+		BlockPos from = lastActed.putIfAbsent(cart.getUUID(), here);
+		if (from == null) return false;
+		// Along the rails a curve is an L, and an L's length is its two legs.
+		int travelled = Math.abs(here.getX() - from.getX()) + Math.abs(here.getZ() - from.getZ());
+		if (travelled < work.interval()) return false;
+		lastActed.put(cart.getUUID(), here);
+		return true;
+	}
+
+	/**
+	 * Whether the cart has just come under power, the way a dispenser fires on a pulse: once on
+	 * rolling onto a powered activator rail, however long the powered run, and not again until
+	 * it has stood on an unpowered rail or off the activator rails altogether. The rail reports
+	 * during the cart's move, before or after this tick's look, so power seen last tick still
+	 * counts.
+	 */
+	private static boolean poweredUp(ServerLevel level, AbstractMinecart cart) {
+		Long at = poweredAt.get(cart.getUUID());
+		if (at == null || level.getGameTime() - at > 1) {
+			poweredAt.remove(cart.getUUID());
+			workedOnPower.remove(cart.getUUID());
+			return false;
+		}
+		return workedOnPower.add(cart.getUUID());
 	}
 
 	private static int firstFilled(MinecartChest chest) {
@@ -574,7 +663,7 @@ public final class WorkingCarts {
 				: new Vec3(pos.getX() + 0.5, pos.getY() + 0.0625, pos.getZ() + 0.5);
 			MinecartChest cart = AbstractMinecart.createMinecart(server, at.x, at.y, at.z,
 				EntityTypes.CHEST_MINECART, EntitySpawnReason.SPAWN_ITEM_USE, stack, context.getPlayer());
-			cart.setAttached(WORK, new Work(kind, Side.FRONT, kind == Kind.DROPPER ? 1 : 4));
+			cart.setAttached(WORK, new Work(kind, Side.FRONT, kind == Kind.DROPPER ? 1 : 4, Trigger.DISTANCE));
 			cart.setCustomDisplayBlockState(Optional.of(dressing(kind)));
 			cart.setDisplayOffset(8);
 			server.addFreshEntity(cart);
