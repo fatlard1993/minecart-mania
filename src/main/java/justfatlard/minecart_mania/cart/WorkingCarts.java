@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -126,6 +127,7 @@ public final class WorkingCarts {
 
 	public static final String TAG_LOBBED = Main.MOD_ID + ":lobbed";
 	public static final String TAG_FLOOR = Main.MOD_ID + ":floor=";
+	private static final String TAG_TRAIN = Main.MOD_ID + ":train=";
 	private static final int LOB_FUSE = 20;
 
 	public static final Map<String, Item> ITEMS = Map.of(
@@ -330,18 +332,8 @@ public final class WorkingCarts {
 	 */
 	private static BlockPos pastTheTrain(ServerLevel level, MinecartChest chest, BlockPos here, Direction heading) {
 		java.util.Set<BlockPos> train = new java.util.HashSet<>();
-		java.util.Set<UUID> seen = new java.util.HashSet<>();
-		java.util.ArrayDeque<AbstractMinecart> pending = new java.util.ArrayDeque<>();
-		seen.add(chest.getUUID());
-		pending.add(chest);
-		while (!pending.isEmpty()) {
-			AbstractMinecart at = pending.poll();
-			for (UUID other : ChainLinks.linksOf(at)) {
-				if (seen.add(other) && level.getEntity(other) instanceof AbstractMinecart next) {
-					train.add(next.getCurrentBlockPosOrRailBelow());
-					pending.add(next);
-				}
-			}
+		for (AbstractMinecart cart : trainOf(level, chest)) {
+			if (cart != chest) train.add(cart.getCurrentBlockPosOrRailBelow());
 		}
 
 		BlockPos at = here;
@@ -355,6 +347,31 @@ public final class WorkingCarts {
 			at = rail;
 		}
 		return nextRailSpot(level, at, heading);
+	}
+
+	/** This cart and every cart chained to it, link by link, whichever end. */
+	private static List<AbstractMinecart> trainOf(ServerLevel level, AbstractMinecart cart) {
+		List<AbstractMinecart> train = new ArrayList<>();
+		java.util.Set<UUID> seen = new java.util.HashSet<>();
+		java.util.ArrayDeque<AbstractMinecart> pending = new java.util.ArrayDeque<>();
+		seen.add(cart.getUUID());
+		pending.add(cart);
+		while (!pending.isEmpty()) {
+			AbstractMinecart at = pending.poll();
+			train.add(at);
+			for (UUID other : ChainLinks.linksOf(at)) {
+				if (seen.add(other) && level.getEntity(other) instanceof AbstractMinecart next) pending.add(next);
+			}
+		}
+		return train;
+	}
+
+	/**
+	 * Whether a shot from a dispenser cart passes through this entity: a cart of the train it
+	 * was fired from, or anyone riding one.
+	 */
+	public static boolean sparedBy(Entity shot, Entity target) {
+		return shot.entityTags().contains(TAG_TRAIN + target.getRootVehicle().getUUID());
 	}
 
 	/**
@@ -449,6 +466,9 @@ public final class WorkingCarts {
 			Projectile.spawnProjectile(projectile.asProjectile(level, from, stack, out), level, stack, shot -> {
 				projectile.shoot(shot, out.getStepX(), out.getStepY(), out.getStepZ(), config.power(), config.uncertainty());
 				shot.setDeltaMovement(shot.getDeltaMovement().add(motion));
+				// The train as it stood when the shot left: a cart chained on mid-flight is not
+				// the crew this shot was fired past
+				for (AbstractMinecart cart : trainOf(level, chest)) shot.addTag(TAG_TRAIN + cart.getUUID());
 			});
 			level.levelEvent(config.overrideDispenseEvent().orElse(LevelEvent.SOUND_DISPENSER_PROJECTILE_LAUNCH), chest.blockPosition(), 0);
 		} else {
