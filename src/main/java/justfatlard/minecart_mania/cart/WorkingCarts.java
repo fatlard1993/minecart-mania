@@ -25,6 +25,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -395,7 +396,11 @@ public final class WorkingCarts {
 		return -1;
 	}
 
-	/** Put down one of the first thing carried, beside the cart on the chosen side. */
+	/**
+	 * Put down one of the first thing carried, beside the cart on the chosen side; or, with a
+	 * chest, a hopper or a chest cart there, put it in, as a dropper does. A cart of its own
+	 * train is not a container to fill: a rail layer behind a chest cart lays its rail.
+	 */
 	private static void lay(ServerLevel level, MinecartChest chest, Work work) {
 		int slot = firstFilled(chest);
 		if (slot < 0) {
@@ -406,6 +411,17 @@ public final class WorkingCarts {
 		Direction heading = Headings.of(chest);
 		BlockPos here = chest.getCurrentBlockPosOrRailBelow();
 		Direction out = work.side().of(heading);
+		Container into = containerBeside(level, chest, here.relative(out));
+		if (into != null) {
+			if (HopperBlockEntity.addItem(chest, into, stack.copyWithCount(1), out.getOpposite()).isEmpty()) {
+				stack.shrink(1);
+				chest.setChanged();
+				puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
+			} else {
+				level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			}
+			return;
+		}
 		boolean rail = stack.getItem() instanceof BlockItem item && item.getBlock() instanceof BaseRailBlock;
 		BlockPos target = rail && work.side() == Side.FRONT ? pastTheTrain(level, chest, here, heading) : here.relative(out);
 		if (target == null) return;
@@ -424,6 +440,13 @@ public final class WorkingCarts {
 			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
 			chest.setChanged();
 		}
+	}
+
+	/** The container a dropper there would drop into, unless it is a cart of this one's own train. */
+	private static Container containerBeside(ServerLevel level, MinecartChest chest, BlockPos pos) {
+		Container found = HopperBlockEntity.getContainerAt(level, pos);
+		if (found instanceof AbstractMinecart cart && trainOf(level, chest).contains(cart)) return null;
+		return found;
 	}
 
 	/**
