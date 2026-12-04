@@ -40,6 +40,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileItem;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -307,7 +309,10 @@ public final class WorkingCarts {
 	/** Put down one of the first thing carried, beside the cart on the chosen side. */
 	private static void lay(ServerLevel level, MinecartChest chest, Work work) {
 		int slot = firstFilled(chest);
-		if (slot < 0) return;
+		if (slot < 0) {
+			level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			return;
+		}
 		ItemStack stack = chest.getItem(slot);
 		Direction heading = Headings.of(chest);
 		BlockPos here = chest.getCurrentBlockPosOrRailBelow();
@@ -327,6 +332,7 @@ public final class WorkingCarts {
 		if (level.getBlockState(target).isAir()) {
 			ItemStack one = stack.split(1);
 			level.addFreshEntity(new ItemEntity(level, target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, one));
+			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
 			chest.setChanged();
 		}
 	}
@@ -470,7 +476,10 @@ public final class WorkingCarts {
 	 */
 	private static void throwOne(ServerLevel level, MinecartChest chest, Work work) {
 		int slot = firstFilled(chest);
-		if (slot < 0) return;
+		if (slot < 0) {
+			level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			return;
+		}
 		ItemStack stack = chest.getItem(slot);
 		Direction heading = Headings.of(chest);
 		Direction out = work.side().of(heading);
@@ -494,6 +503,8 @@ public final class WorkingCarts {
 			tnt.addTag(TAG_LOBBED);
 			tnt.addTag(TAG_FLOOR + chest.getCurrentBlockPosOrRailBelow().getY());
 			level.addFreshEntity(tnt);
+			level.playSound(null, tnt.getX(), tnt.getY(), tnt.getZ(), SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 1.0F, 1.0F);
+			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
 		} else if (stack.getItem() instanceof ProjectileItem projectile) {
 			ProjectileItem.DispenseConfig config = projectile.createDispenseConfig();
 			Vec3 motion = chest.getDeltaMovement();
@@ -504,14 +515,22 @@ public final class WorkingCarts {
 				// the crew this shot was fired past
 				for (AbstractMinecart cart : trainOf(level, chest)) shot.addTag(TAG_TRAIN + cart.getUUID());
 			});
-			level.levelEvent(config.overrideDispenseEvent().orElse(LevelEvent.SOUND_DISPENSER_PROJECTILE_LAUNCH), chest.blockPosition(), 0);
+			puff(level, chest, out, config.overrideDispenseEvent().orElse(LevelEvent.SOUND_DISPENSER_PROJECTILE_LAUNCH));
 		} else {
 			ItemEntity thrown = new ItemEntity(level, from.x, from.y, from.z, stack.copyWithCount(1));
 			thrown.setDeltaMovement(velocity);
 			level.addFreshEntity(thrown);
+			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
 		}
 		stack.shrink(1);
 		chest.setChanged();
+	}
+
+	/** The click and puff of smoke a dispenser gives as it works, out of the side it works to. */
+	private static void puff(ServerLevel level, MinecartChest chest, Direction out, int sound) {
+		BlockPos at = chest.blockPosition();
+		level.levelEvent(sound, at, 0);
+		level.levelEvent(LevelEvent.PARTICLES_SHOOT_SMOKE, at, out.get3DDataValue());
 	}
 
 	/**
