@@ -83,7 +83,7 @@ public final class TrainShots implements FabricClientGameTest {
 			for (int dz = -60; dz <= 4; dz++) {
 				for (int dy = 0; dy <= 2; dy++) level.setBlock(o.offset(-2, dy, dz), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
 			}
-			WorkingCarts.change((MinecartChest) level.getEntity(laid[0]), w -> new WorkingCarts.Work(w.kind(), WorkingCarts.Side.LEFT, w.interval()));
+			WorkingCarts.change((MinecartChest) level.getEntity(laid[0]), w -> w.withSide(WorkingCarts.Side.LEFT));
 			return laid;
 		});
 		session.waitTicks(140);
