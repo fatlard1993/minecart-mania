@@ -66,9 +66,14 @@ public final class Rails {
 		return BaseRailBlock.isRail(state);
 	}
 
-	/** A floor rail that boosts and brakes carts: a powered rail of any kind, straight or curved. */
+	/**
+	 * A floor rail that boosts and brakes carts: a powered rail of any kind, straight or curved.
+	 * The activator rail is a {@link PoweredRailBlock} too, and takes power, but neither boosts
+	 * nor brakes.
+	 */
 	public static boolean isPowered(BlockState state) {
-		return state.getBlock() instanceof PoweredRailBlock || state.getBlock() instanceof CurvedPoweredRailBlock;
+		Block block = state.getBlock();
+		return block != Blocks.ACTIVATOR_RAIL && (block instanceof PoweredRailBlock || block instanceof CurvedPoweredRailBlock);
 	}
 
 	/** The rail a curved powered rail is, or the block itself for any other. */
