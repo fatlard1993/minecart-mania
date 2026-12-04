@@ -32,6 +32,9 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileItem;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -417,7 +420,9 @@ public final class WorkingCarts {
 
 	/**
 	 * Throw one of the first thing carried. TNT is lobbed, lit, and marked so its burst spares
-	 * the floor and the crew; anything else is tossed the way a dropper drops it.
+	 * the floor and the crew; arrows, snowballs, potions, fire charges and the rest fly as a
+	 * dispenser fires them, with the cart's motion added; anything else is tossed the way a
+	 * dropper drops it.
 	 */
 	private static void throwOne(ServerLevel level, MinecartChest chest, Work work) {
 		int slot = firstFilled(chest);
@@ -438,6 +443,14 @@ public final class WorkingCarts {
 			tnt.addTag(TAG_LOBBED);
 			tnt.addTag(TAG_FLOOR + chest.getCurrentBlockPosOrRailBelow().getY());
 			level.addFreshEntity(tnt);
+		} else if (stack.getItem() instanceof ProjectileItem projectile) {
+			ProjectileItem.DispenseConfig config = projectile.createDispenseConfig();
+			Vec3 motion = chest.getDeltaMovement();
+			Projectile.spawnProjectile(projectile.asProjectile(level, from, stack, out), level, stack, shot -> {
+				projectile.shoot(shot, out.getStepX(), out.getStepY(), out.getStepZ(), config.power(), config.uncertainty());
+				shot.setDeltaMovement(shot.getDeltaMovement().add(motion));
+			});
+			level.levelEvent(config.overrideDispenseEvent().orElse(LevelEvent.SOUND_DISPENSER_PROJECTILE_LAUNCH), chest.blockPosition(), 0);
 		} else {
 			ItemEntity thrown = new ItemEntity(level, from.x, from.y, from.z, stack.copyWithCount(1));
 			thrown.setDeltaMovement(velocity);
