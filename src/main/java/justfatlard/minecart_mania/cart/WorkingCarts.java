@@ -378,11 +378,26 @@ public final class WorkingCarts {
 	}
 
 	/**
-	 * Whether a shot from a dispenser cart passes through this entity: a cart of the train it
-	 * was fired from, or anyone riding one.
+	 * Whether a shot from a dispenser cart, or the cloud or blast it leaves, passes this entity
+	 * by: a cart of the train it was fired from, or anyone riding one.
 	 */
 	public static boolean sparedBy(Entity shot, Entity target) {
-		return shot.entityTags().contains(TAG_TRAIN + target.getRootVehicle().getUUID());
+		return shot != null && shot.entityTags().contains(TAG_TRAIN + target.getRootVehicle().getUUID());
+	}
+
+	/** Those caught in a splash, a cloud or a blast, less the train its shot was fired from. */
+	public static <T extends Entity> List<T> spareTrain(Entity shot, List<T> caught) {
+		if (shot == null || shot.entityTags().stream().noneMatch(tag -> tag.startsWith(TAG_TRAIN))) return caught;
+		List<T> kept = new ArrayList<>(caught);
+		kept.removeIf(target -> sparedBy(shot, target));
+		return kept;
+	}
+
+	/** A cloud a shot leaves behind spares the same train the shot did. */
+	public static void handTrainOn(Entity shot, Entity left) {
+		for (String tag : shot.entityTags()) {
+			if (tag.startsWith(TAG_TRAIN)) left.addTag(tag);
+		}
 	}
 
 	/**
