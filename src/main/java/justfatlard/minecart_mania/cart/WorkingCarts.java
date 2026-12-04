@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import justfatlard.minecart_mania.Main;
+import justfatlard.minecart_mania.mixin.DispenseMethodAccess;
 import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.api.ScreenBuilder;
@@ -17,6 +18,9 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.dispenser.BlockSource;
+import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
+import net.minecraft.core.dispenser.DispenseItemBehavior;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +49,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -179,10 +185,15 @@ public final class WorkingCarts {
 		UUID cartId = open.get(player.getUUID());
 		if (cartId == null || !(player.level() instanceof ServerLevel level)) return;
 		if (!(level.getEntity(cartId) instanceof MinecartChest cart)) return;
+		if (change(cart, change)) refresh(player, cart);
+	}
+
+	/** A working cart's settings changed, as its controls change them; false for a cart that does no work. */
+	public static boolean change(MinecartChest cart, java.util.function.UnaryOperator<Work> change) {
 		Work work = workOf(cart);
-		if (work == null) return;
+		if (work == null) return false;
 		cart.setAttached(WORK, change.apply(work));
-		refresh(player, cart);
+		return true;
 	}
 
 	/**
@@ -438,8 +449,9 @@ public final class WorkingCarts {
 	/**
 	 * Throw one of the first thing carried. TNT is lobbed, lit, and marked so its burst spares
 	 * the floor and the crew; arrows, snowballs, potions, fire charges and the rest fly as a
-	 * dispenser fires them, with the cart's motion added; anything else is tossed the way a
-	 * dropper drops it.
+	 * dispenser fires them, with the cart's motion added. Whatever else a dispenser knows what
+	 * to do with - bone meal, buckets, shears, flint and steel, armour, spawn eggs - it does,
+	 * standing where the cart stands and facing the chosen side; anything else is tossed.
 	 */
 	private static void throwOne(ServerLevel level, MinecartChest chest, Work work) {
 		int slot = firstFilled(chest);
@@ -447,6 +459,13 @@ public final class WorkingCarts {
 		ItemStack stack = chest.getItem(slot);
 		Direction heading = Headings.of(chest);
 		Direction out = work.side().of(heading);
+		if (!stack.is(Items.TNT) && !(stack.getItem() instanceof ProjectileItem)) {
+			DispenseItemBehavior behavior = ((DispenseMethodAccess) Blocks.DISPENSER).minecartMania$dispenseMethod(level, stack);
+			if (behavior.getClass() != DefaultDispenseItemBehavior.class) {
+				dispenseAsBlock(level, chest, slot, out, behavior);
+				return;
+			}
+		}
 		Vec3 dir = Vec3.atLowerCornerOf(out.getUnitVec3i());
 		Vec3 from = chest.position().add(dir.scale(0.8)).add(0, 1.0, 0);
 		// The cart's own motion rides along: a throw from a moving cart lands where a moving
@@ -477,6 +496,23 @@ public final class WorkingCarts {
 			level.addFreshEntity(thrown);
 		}
 		stack.shrink(1);
+		chest.setChanged();
+	}
+
+	/**
+	 * A dispenser's own work done from the cart: a dispenser block that is not there, standing on
+	 * the cart's rail and facing out. What the work hands back - the empty bucket, the bottle -
+	 * lands in a dispenser's slots, and from there goes back into the cart.
+	 */
+	private static void dispenseAsBlock(ServerLevel level, MinecartChest chest, int slot, Direction out, DispenseItemBehavior behavior) {
+		BlockPos at = chest.getCurrentBlockPosOrRailBelow();
+		BlockState facing = Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, out);
+		DispenserBlockEntity slots = new DispenserBlockEntity(at, facing);
+		chest.setItem(slot, behavior.dispense(new BlockSource(level, at, facing, slots), chest.getItem(slot)));
+		for (int i = 0; i < slots.getContainerSize(); i++) {
+			ItemStack back = HopperBlockEntity.addItem(null, chest, slots.removeItemNoUpdate(i), null);
+			if (!back.isEmpty()) level.addFreshEntity(new ItemEntity(level, chest.getX(), chest.getY() + 0.5, chest.getZ(), back));
+		}
 		chest.setChanged();
 	}
 
