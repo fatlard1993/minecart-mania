@@ -88,6 +88,9 @@ public final class TntTunnel {
 			for (int across = left; across <= right; across++) {
 				for (int up = 0; up < height; up++) {
 					BlockPos pos = origin.relative(heading, ahead).relative(side, across).above(up);
+					// A six-cart bore reaches forty-odd blocks: past the loaded edge it stops
+					// rather than loading the chunk on the server thread.
+					if (!level.hasChunkAt(pos)) continue;
 					BlockState state = level.getBlockState(pos);
 					if (state.isAir() || state.getDestroySpeed(level, pos) == UNBREAKABLE) continue;
 					level.destroyBlock(pos, true, cart, 512);
