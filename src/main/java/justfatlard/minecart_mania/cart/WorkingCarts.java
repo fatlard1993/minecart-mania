@@ -168,7 +168,10 @@ public final class WorkingCarts {
 	private static final int TRAIN_REACH = 8;
 
 	public static final String TAG_LOBBED = Main.MOD_ID + ":lobbed";
+	/** Read from charges thrown before {@link #TAG_SPARE}: the level of the rail, kept with all below it. */
 	public static final String TAG_FLOOR = Main.MOD_ID + ":floor=";
+	/** The face a charge spares and the rail's place along it: {@code down,64} keeps y 64 and below. */
+	public static final String TAG_SPARE = Main.MOD_ID + ":spare=";
 	private static final String TAG_TRAIN = Main.MOD_ID + ":train=";
 	private static final int LOB_FUSE = 20;
 
@@ -308,6 +311,7 @@ public final class WorkingCarts {
 
 	public static void forget(AbstractMinecart cart) {
 		lastActed.remove(cart.getUUID());
+		lastForward.remove(cart.getUUID());
 		poweredAt.remove(cart.getUUID());
 		workedOnPower.remove(cart.getUUID());
 	}
@@ -327,6 +331,7 @@ public final class WorkingCarts {
 	public static void clear() {
 		open.clear();
 		lastActed.clear();
+		lastForward.clear();
 		poweredAt.clear();
 		workedOnPower.clear();
 	}
@@ -345,28 +350,68 @@ public final class WorkingCarts {
 			chest.setCustomDisplayBlockState(Optional.of(dressing(work.kind())));
 		}
 
-		// Laying and throwing go by the floor: ahead, left and right of a cart on a wall or a
-		// ceiling are not where a floor rail or a mining charge belongs. The count starts again
-		// from where it comes back onto the floor.
-		if (SurfaceRide.isRiding(cart)) {
-			lastActed.remove(cart.getUUID());
-			return;
-		}
 		if (work.trigger() == Trigger.REDSTONE ? !poweredUp(level, cart) : !travelledFar(cart, work)) return;
+		// On a wall or a ceiling, front, back, left and right are the cart's own: along the track
+		// the way it is going, and across it as the cart sits on its face
+		Frame frame = SurfaceRide.isRiding(cart) ? mountedFrame(chest) : null;
+		if (SurfaceRide.isRiding(cart) && frame == null) return;
 		if (work.kind() == Kind.DROPPER) {
-			lay(level, chest, work);
+			if (frame != null) layMounted(level, chest, work, frame);
+			else lay(level, chest, work);
 		} else {
-			throwOne(level, chest, work);
+			if (frame != null) throwMounted(level, chest, work, frame);
+			else throwOne(level, chest, work);
 		}
+	}
+
+	/** Where a cart on wall or ceiling track is, the way it is going along it, and which way its top faces. */
+	private record Frame(BlockPos at, Vec3 forward, Vec3 up) {
+		Vec3 toward(Side side) {
+			return switch (side) {
+				case FRONT -> forward;
+				case BACK -> forward.reverse();
+				case LEFT -> up.cross(forward);
+				case RIGHT -> forward.cross(up);
+			};
+		}
+
+		/** The face of the block the track lies against. */
+		Direction surface() {
+			return Direction.getApproximateNearest(up.reverse());
+		}
+	}
+
+	/** The way each cart on wall or ceiling track was last seen going, for when it stands still. */
+	private static final Map<UUID, Vec3> lastForward = new ConcurrentHashMap<>();
+
+	private static Frame mountedFrame(AbstractMinecart cart) {
+		BlockPos at = SurfaceRide.blockOf(cart);
+		Vec3 tangent = SurfaceRide.tangentOf(cart);
+		Vec3 up = SurfaceRide.upOf(cart);
+		if (at == null || tangent == null || up == null) return null;
+		double along = cart.getDeltaMovement().dot(tangent);
+		Vec3 was = lastForward.get(cart.getUUID());
+		int sense = Math.abs(along) > 1.0E-4 ? (along > 0 ? 1 : -1) : was != null && was.dot(tangent) < 0 ? -1 : 1;
+		Vec3 forward = tangent.scale(sense);
+		lastForward.put(cart.getUUID(), forward);
+		return new Frame(at, forward, up);
+	}
+
+	/** The block a cart is working from: the mounted track it rides, or the floor rail under it. */
+	private static BlockPos workingFrom(AbstractMinecart cart) {
+		BlockPos riding = SurfaceRide.blockOf(cart);
+		return riding != null ? riding : cart.getCurrentBlockPosOrRailBelow();
 	}
 
 	/** Whether the cart has come as far as its interval since it last worked, starting the count again if so. */
 	private static boolean travelledFar(AbstractMinecart cart, Work work) {
-		BlockPos here = cart.getCurrentBlockPosOrRailBelow();
+		BlockPos here = workingFrom(cart);
 		BlockPos from = lastActed.putIfAbsent(cart.getUUID(), here);
 		if (from == null) return false;
-		// Along the rails a curve is an L, and an L's length is its two legs.
-		int travelled = Math.abs(here.getX() - from.getX()) + Math.abs(here.getZ() - from.getZ());
+		// Along the rails a curve is an L, and an L's length is its two legs. Up and down a wall
+		// counts too; up a floor slope it does not, as it never has.
+		int rise = SurfaceRide.isRiding(cart) ? Math.abs(here.getY() - from.getY()) : 0;
+		int travelled = Math.abs(here.getX() - from.getX()) + Math.abs(here.getZ() - from.getZ()) + rise;
 		if (travelled < work.interval()) return false;
 		lastActed.put(cart.getUUID(), here);
 		return true;
@@ -439,6 +484,124 @@ public final class WorkingCarts {
 			level.addFreshEntity(new ItemEntity(level, target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, one));
 			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
 			chest.setChanged();
+		}
+	}
+
+	/**
+	 * Lay from a cart on wall or ceiling track. Rail laid forward carries the wall or ceiling
+	 * line on past the end of it, past the carts of this train on it, as a rail held against
+	 * the end would; a block goes beside the cart on the chosen side, set against the face the
+	 * track lies on, so a torch beside a wall rail hangs on the wall. What cannot go there is not
+	 * laid at all, and the cart clicks empty: a rail to any side but the front, a torch beside a
+	 * ceiling rail, which has no ceiling form, and rail forward where the line comes down onto
+	 * the floor, which is laid by the floor's own rules once the cart is there.
+	 */
+	private static void layMounted(ServerLevel level, MinecartChest chest, Work work, Frame frame) {
+		int slot = firstFilled(chest);
+		if (slot < 0) {
+			level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			return;
+		}
+		ItemStack stack = chest.getItem(slot);
+		Direction out = Direction.getApproximateNearest(frame.toward(work.side()));
+		BlockPos target = frame.at().relative(out);
+		Container into = containerBeside(level, chest, target);
+		if (into != null) {
+			if (HopperBlockEntity.addItem(chest, into, stack.copyWithCount(1), out.getOpposite()).isEmpty()) {
+				stack.shrink(1);
+				chest.setChanged();
+				puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
+			} else {
+				level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			}
+			return;
+		}
+		if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof BaseRailBlock) {
+			Boolean laid = work.side() == Side.FRONT ? extendMounted(level, chest, frame, item.getBlock()) : Boolean.FALSE;
+			if (laid == null) return;
+			if (!laid) {
+				level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+				return;
+			}
+			stack.shrink(1);
+			chest.setChanged();
+			return;
+		}
+		if (!level.hasChunkAt(target)) return;
+		if (stack.getItem() instanceof BlockItem block) {
+			InteractionResult placed = block.place(new AgainstFace(level, target, frame.surface(), stack));
+			if (placed.consumesAction()) chest.setChanged();
+			else level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			return;
+		}
+		if (level.getBlockState(target).isAir()) {
+			ItemStack one = stack.split(1);
+			level.addFreshEntity(new ItemEntity(level, target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.5, one));
+			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
+			chest.setChanged();
+		}
+	}
+
+	/**
+	 * The end of the wall or ceiling line ahead of the cart, past the carts of its own train,
+	 * built on by one block of {@code rail}'s track: whether it was, or null where there was
+	 * nothing to lay. Track that goes on ahead with nobody of this train on it is somebody's
+	 * line, driven rather than built on.
+	 */
+	private static Boolean extendMounted(ServerLevel level, MinecartChest chest, Frame frame, Block rail) {
+		java.util.Set<BlockPos> train = new java.util.HashSet<>();
+		for (AbstractMinecart cart : trainOf(level, chest)) {
+			if (cart != chest) train.add(workingFrom(cart));
+		}
+		BlockPos at = frame.at();
+		justfatlard.minecart_mania.rail.TrackPath.End end = null;
+		double best = -2;
+		for (var candidate : justfatlard.minecart_mania.rail.MountedRails.ends(level.getBlockState(at), at)) {
+			double ahead = candidate.out().dot(frame.forward());
+			if (ahead > best) {
+				best = ahead;
+				end = candidate;
+			}
+		}
+		if (end == null) return false;
+		for (int step = 0; step < TRAIN_REACH; step++) {
+			BlockPos next = justfatlard.minecart_mania.rail.MountedRails.joinedAt(level, at, end);
+			if (next == null) break;
+			if (!train.contains(next)) return null;
+			justfatlard.minecart_mania.rail.TrackPath.End came = end;
+			justfatlard.minecart_mania.rail.TrackPath.End onward = null;
+			for (var theirs : justfatlard.minecart_mania.rail.MountedRails.ends(level.getBlockState(next), next)) {
+				if (!theirs.meets(came)) onward = theirs;
+			}
+			if (onward == null) return false;
+			at = next;
+			end = onward;
+		}
+		if (justfatlard.minecart_mania.rail.MountedRails.joinedAt(level, at, end) != null) return null;
+		if (!justfatlard.minecart_mania.rail.MountedRails.isMounted(level.getBlockState(at))) return false;
+		return justfatlard.minecart_mania.rail.MountedRails.extend(level, at, end, rail) != null;
+	}
+
+	/**
+	 * Placing as if against one face only: a torch put beside a wall rail goes on the wall, and
+	 * one beside a ceiling rail, which no torch can hang from, is not put anywhere else instead.
+	 */
+	private static final class AgainstFace extends DirectionalPlaceContext {
+		private final Direction face;
+
+		AgainstFace(Level level, BlockPos pos, Direction face, ItemStack stack) {
+			super(level, pos, face, stack, face.getOpposite());
+			this.face = face;
+		}
+
+		@Override
+		public Direction getNearestLookingDirection() {
+			return face;
+		}
+
+		@Override
+		public Direction[] getNearestLookingDirections() {
+			return new Direction[] {face};
 		}
 	}
 
@@ -592,28 +755,53 @@ public final class WorkingCarts {
 			level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
 			return;
 		}
+		Direction out = work.side().of(Headings.of(chest));
+		Vec3 dir = Vec3.atLowerCornerOf(out.getUnitVec3i());
+		throwFrom(level, chest, slot, dir, new Vec3(0, 1, 0), chest.position().add(dir.scale(0.8)).add(0, 1.0, 0),
+			chest.getCurrentBlockPosOrRailBelow(), Direction.DOWN);
+	}
+
+	/**
+	 * Throw one from a cart on wall or ceiling track: out along the track or across it as the
+	 * cart sits, and up off the face it rides, which on a ceiling is down. Lobbed TNT spares the
+	 * face the track lies on, the way it spares the floor.
+	 */
+	private static void throwMounted(ServerLevel level, MinecartChest chest, Work work, Frame frame) {
+		int slot = firstFilled(chest);
+		if (slot < 0) {
+			level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, chest.blockPosition(), 0);
+			return;
+		}
+		Vec3 dir = frame.toward(work.side()).normalize();
+		Vec3 middle = chest.position().add(0, 0.35, 0);
+		throwFrom(level, chest, slot, dir, frame.up(), middle.add(frame.up().scale(0.65)).add(dir.scale(0.8)), frame.at(), frame.surface());
+	}
+
+	/**
+	 * The throw itself, out along {@code dir} from {@code from}, lifted along {@code up}. The
+	 * charge spares everything from the rail at {@code rail} toward {@code spare}: on the floor
+	 * that is the rail's level and below.
+	 */
+	private static void throwFrom(ServerLevel level, MinecartChest chest, int slot, Vec3 dir, Vec3 up, Vec3 from, BlockPos rail, Direction spare) {
 		ItemStack stack = chest.getItem(slot);
-		Direction heading = Headings.of(chest);
-		Direction out = work.side().of(heading);
+		Direction out = Direction.getApproximateNearest(dir);
 		if (!stack.is(Items.TNT) && !(stack.getItem() instanceof ProjectileItem)) {
 			DispenseItemBehavior behavior = ((DispenseMethodAccess) Blocks.DISPENSER).minecartMania$dispenseMethod(level, stack);
 			if (behavior.getClass() != DefaultDispenseItemBehavior.class) {
-				dispenseAsBlock(level, chest, slot, out, behavior);
+				dispenseAsBlock(level, chest, slot, out, behavior, rail);
 				return;
 			}
 		}
-		Vec3 dir = Vec3.atLowerCornerOf(out.getUnitVec3i());
-		Vec3 from = chest.position().add(dir.scale(0.8)).add(0, 1.0, 0);
 		// The cart's own motion rides along: a throw from a moving cart lands where a moving
 		// cart is going, not where it was
-		Vec3 velocity = chest.getDeltaMovement().add(dir.scale(0.55)).add(0, 0.45, 0);
+		Vec3 velocity = chest.getDeltaMovement().add(dir.scale(0.55)).add(up.scale(0.45));
 
 		if (stack.is(Items.TNT)) {
 			PrimedTnt tnt = new PrimedTnt(level, from.x, from.y, from.z, null);
 			tnt.setFuse(LOB_FUSE);
 			tnt.setDeltaMovement(velocity);
 			tnt.addTag(TAG_LOBBED);
-			tnt.addTag(TAG_FLOOR + chest.getCurrentBlockPosOrRailBelow().getY());
+			tnt.addTag(TAG_SPARE + spare.getSerializedName() + "," + rail.get(spare.getAxis()));
 			level.addFreshEntity(tnt);
 			level.playSound(null, tnt.getX(), tnt.getY(), tnt.getZ(), SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 1.0F, 1.0F);
 			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
@@ -650,8 +838,7 @@ public final class WorkingCarts {
 	 * the cart's rail and facing out. What the work hands back - the empty bucket, the bottle -
 	 * lands in a dispenser's slots, and from there goes back into the cart.
 	 */
-	private static void dispenseAsBlock(ServerLevel level, MinecartChest chest, int slot, Direction out, DispenseItemBehavior behavior) {
-		BlockPos at = chest.getCurrentBlockPosOrRailBelow();
+	private static void dispenseAsBlock(ServerLevel level, MinecartChest chest, int slot, Direction out, DispenseItemBehavior behavior, BlockPos at) {
 		BlockState facing = Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, out);
 		DispenserBlockEntity slots = new DispenserBlockEntity(at, facing);
 		chest.setItem(slot, behavior.dispense(new BlockSource(level, at, facing, slots), chest.getItem(slot)));
