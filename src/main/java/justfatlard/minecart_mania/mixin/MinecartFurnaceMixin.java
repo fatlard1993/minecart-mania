@@ -1,5 +1,6 @@
 package justfatlard.minecart_mania.mixin;
 
+import justfatlard.minecart_mania.cart.ChainLinks;
 import justfatlard.minecart_mania.cart.FurnaceControls;
 import justfatlard.minecart_mania.cart.FurnaceFuel;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +25,27 @@ public abstract class MinecartFurnaceMixin implements FurnaceFuel {
 	@Shadow private int fuel;
 	@Shadow public Vec3 push;
 	@Shadow protected abstract boolean hasFuel();
+
+	@Shadow
+	private Vec3 calculateNewPushAlong(Vec3 motion) {
+		throw new AssertionError();
+	}
+
+	/**
+	 * In a train on the track the furnace cart slows as a plain cart does: the engine's fifth off
+	 * and its push are the train's, worked once on the train's speed in ChainLinks. Its push is
+	 * still turned along the way it is going, as vanilla turns it, for the next tick and the panel.
+	 */
+	@Inject(method = "applyNaturalSlowdown", at = @At("HEAD"), cancellable = true)
+	private void minecartMania$plainInTrain(Vec3 motion, CallbackInfoReturnable<Vec3> cir) {
+		MinecartFurnace cart = (MinecartFurnace) (Object) this;
+		if (!(cart.level() instanceof ServerLevel level) || !ChainLinks.inTrainOnTrack(level, cart)) return;
+		if (push.lengthSqr() > 1.0E-7) push = calculateNewPushAlong(motion);
+		// AbstractMinecart's own slowdown, which a furnace cart's otherwise wraps
+		double kept = cart.getBehavior().getSlowdownFactor();
+		Vec3 slowed = motion.multiply(kept, 0.0, kept);
+		cir.setReturnValue(cart.isInWater() ? slowed.scale(0.95F) : slowed);
+	}
 
 	@Override
 	public int minecartMania$fuel() {
@@ -82,7 +104,10 @@ public abstract class MinecartFurnaceMixin implements FurnaceFuel {
 
 	@Inject(method = "getMaxSpeed", at = @At("RETURN"), cancellable = true)
 	private void minecartMania$throttle(ServerLevel level, CallbackInfoReturnable<Double> cir) {
-		cir.setReturnValue(FurnaceControls.maxSpeedFor((MinecartFurnace) (Object) this));
+		MinecartFurnace cart = (MinecartFurnace) (Object) this;
+		// In a train on the track the throttle caps the train's speed, once, not this cart's
+		if (ChainLinks.inTrainOnTrack(level, cart)) cir.setReturnValue(cart.getBehavior().getMaxSpeed(level));
+		else cir.setReturnValue(FurnaceControls.maxSpeedFor(cart));
 	}
 
 	@Inject(method = "tick", at = @At("TAIL"))
