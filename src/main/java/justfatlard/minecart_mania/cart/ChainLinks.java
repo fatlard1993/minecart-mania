@@ -399,8 +399,12 @@ public final class ChainLinks {
 	 * sets the train's speed and a cart is braked on its own as before.
 	 */
 	static boolean brakesWithTrain(ServerLevel level, AbstractMinecart cart) {
-		if (linksOf(cart).isEmpty() || Jumps.inFlight(cart)) return false;
-		return train(level, cart).size() > 1;
+		if (linksOf(cart).isEmpty()) return false;
+		// The train's flight, not the cart's: a train going over a jump is worked by pullInFlight
+		// and never reaches pull's brake, so a rider still on the track behind the jump is braked
+		// on their own, or not at all
+		List<AbstractMinecart> train = train(level, cart);
+		return train.size() > 1 && Jumps.flightOf(train) == null;
 	}
 
 	/**
