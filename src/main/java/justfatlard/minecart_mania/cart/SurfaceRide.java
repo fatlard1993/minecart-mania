@@ -102,6 +102,12 @@ public final class SurfaceRide {
 		return path == null ? null : path.tangent(ride.t());
 	}
 
+	/** The block of mounted track a cart is riding; null off it. */
+	public static @Nullable BlockPos blockOf(AbstractMinecart cart) {
+		Ride ride = RIDES.get(cart.getUUID());
+		return ride == null ? null : ride.block();
+	}
+
 	/** Which way the top of a cart on mounted track faces; null off it. */
 	public static @Nullable Vec3 upOf(AbstractMinecart cart) {
 		Ride ride = RIDES.get(cart.getUUID());
@@ -317,10 +323,12 @@ public final class SurfaceRide {
 	/**
 	 * A cart on an activator rail on a wall or ceiling is activated as on the floor: once a tick
 	 * on the block it starts on, and once on each it rolls onto, the way vanilla's own stepping
-	 * activates it at each block it starts a step from.
+	 * activates it at each block it starts a step from. All but a TNT cart: its charge bores
+	 * ahead from the floor, and set off on a wall or a ceiling it would bore through the track
+	 * it hangs on, so it is not lit there.
 	 */
 	private static void activate(AbstractMinecart cart, ServerLevel level, BlockPos block, BlockState state) {
-		if (Rails.isActivator(state)) {
+		if (Rails.isActivator(state) && !(cart instanceof net.minecraft.world.entity.vehicle.minecart.MinecartTNT)) {
 			cart.activateMinecart(level, block.getX(), block.getY(), block.getZ(), state.getValue(MountedRailBlock.POWERED));
 		}
 	}

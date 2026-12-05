@@ -284,6 +284,41 @@ public final class MountedRails {
 	}
 
 	/**
+	 * Lay a block of {@code rail}'s wall or ceiling track on past the free end {@code end} of the
+	 * mounted track at {@code from}, carrying its line on as a player's rail held against it
+	 * does; where it was laid, or null if nothing was. Nothing is laid where the block beyond is
+	 * not free or not loaded, for a rail with no wall or ceiling form, for an end that comes
+	 * down onto the floor (a floor rail is laid by its own rules), or where no shape there would
+	 * meet the end.
+	 */
+	public static @Nullable BlockPos extend(ServerLevel level, BlockPos from, TrackPath.End end, Block rail) {
+		Kind kind = BY_FLOOR.get(rail);
+		if (kind == null) return null;
+		// Across the end, and half a block in from the face the end lies on
+		BlockPos at = BlockPos.containing(end.point().add(end.out().scale(0.5)).add(end.up().scale(0.5)));
+		if (at.equals(from) || !level.hasChunkAt(at) || !level.getBlockState(at).canBeReplaced()) return null;
+		Direction lying = Direction.getApproximateNearest(end.up().reverse());
+		if (lying == Direction.DOWN) return null;
+		Direction onward = Direction.getApproximateNearest(end.out());
+		List<BlockState> preferences;
+		if (lying == Direction.UP) {
+			Vec3 flat = end.out().horizontal();
+			if (flat.lengthSqr() < 1.0E-6) return null;
+			preferences = ceilingPreferences(kind, Direction.getApproximateNearest(flat));
+		} else {
+			preferences = wallPreferences(kind, lying, onward.getAxis() == Direction.Axis.Y);
+		}
+		BlockState laid = best(level, at, preferences);
+		if (ends(laid, at).stream().noneMatch(theirs -> theirs.meets(end))) return null;
+		level.setBlock(at, laid, Block.UPDATE_ALL);
+		joinNeighbours(level, at);
+		SoundType sound = laid.getSoundType();
+		level.playSound(null, at, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
+		level.gameEvent(null, GameEvent.BLOCK_PLACE, at);
+		return at;
+	}
+
+	/**
 	 * Which way along the face it lies on a block of mounted track was aimed at, clicked on its
 	 * open face: toward the edge of the block the click was nearest, the way a slab is placed
 	 * by the half of the face clicked.

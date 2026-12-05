@@ -47,7 +47,7 @@ Detector rails, activator rails, the crossing and the junction are iron and run 
 
 On a Pandorical client a cart is drawn upside down or on end, with its rider; the rider's view turns too, unless they switch that off in Pandorical's settings. A vanilla client sees the carts upright wherever they are.
 
-Wall and ceiling track comes in iron, powered, wooden, copper powered, detector and activator rail. The crossing and the junction go on the floor only. Track bends inside a corner, from floor to wall and wall to ceiling: not over the outside edge of a block, and not round from one wall to another. Dropper and dispenser carts do their work on floor track.
+Wall and ceiling track comes in iron, powered, wooden, copper powered, detector and activator rail. The crossing and the junction go on the floor only. Track bends inside a corner, from floor to wall and wall to ceiling: not over the outside edge of a block, and not round from one wall to another. Dropper and dispenser carts work on wall and ceiling track too, front, back, left and right taken from the way the cart is going and the face it rides: along a wall, left is up the wall. Rail laid forward carries the wall or ceiling line on; a torch or block beside the cart goes against the face the track is on, and what cannot (a torch beside a ceiling rail, a rail to the side) is not laid, the cart clicking empty instead. Lobbed TNT is thrown along the track and spares the face it runs on, as it spares the floor. A TNT cart is not lit by an activator rail on a wall or ceiling, since its bore would cut through the track it hangs from, and one set alight there by fire goes off as vanilla's does. A hopper cart there still gathers from above itself, not from off the face.
 
 ## Carts
 

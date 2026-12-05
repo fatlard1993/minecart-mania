@@ -179,6 +179,9 @@ public abstract class MinecartTntMixin implements justfatlard.minecart_mania.car
 	private void minecartMania$bore(DamageSource source, double speed, CallbackInfo ci) {
 		MinecartTNT cart = (MinecartTNT) (Object) this;
 		if (cart.level().isClientSide()) return;
+		// Lit on wall or ceiling track, by fire, it has no floor to bore along, and goes off as
+		// vanilla's cart does rather than boring through the track it hangs on
+		if (justfatlard.minecart_mania.cart.SurfaceRide.isRiding(cart)) return;
 		// A follower goes off on the lead's fuse and is spent by the lead's bore.
 		if (justfatlard.minecart_mania.cart.TntVolley.isFollower(cart)) {
 			ci.cancel();
