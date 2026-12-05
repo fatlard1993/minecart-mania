@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * A powered rail carries power on through the rest of its kind's track: its curved form, and
- * its wall and ceiling rails, so power runs from the floor up a wall. Vanilla looks along a
+ * A powered or activator rail carries power on through the rest of its kind's track: its curved
+ * form, and its wall and ceiling rails, so power runs from the floor up a wall. Vanilla looks along a
  * line of powered rail only for its own block; where the line goes on as another, that block's
  * own reckoning answers for it.
  */

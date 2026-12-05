@@ -6,7 +6,6 @@ import justfatlard.minecart_mania.cart.ChainLinks;
 import justfatlard.minecart_mania.cart.FurnaceControls;
 import justfatlard.minecart_mania.cart.WorkingCarts;
 import justfatlard.minecart_mania.cart.Handbrake;
-import justfatlard.minecart_mania.rail.MountedRailBlock;
 import justfatlard.minecart_mania.rail.MountedRails;
 import justfatlard.minecart_mania.rail.RailCycling;
 import justfatlard.minecart_mania.rail.Rails;
@@ -26,6 +25,8 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PoweredRailBlock;
 
 public class Main implements ModInitializer {
 	public static final String MOD_ID = "minecart-mania-justfatlard";
@@ -73,19 +74,19 @@ public class Main implements ModInitializer {
 			PandoricalApi.content().registerItem(MOD_ID + ":" + name, new ItemRegistration()
 				.model(MOD_ID + ":item/" + name));
 		}
-		// Powered rails round a curve: blocks with no item of their own, which a powered rail
-		// turns into where it curves and drops as again
-		for (var curved : Map.of("curved_powered_rail", Rails.CURVED_POWERED_RAIL, "curved_copper_powered_rail", Rails.CURVED_COPPER_POWERED_RAIL).entrySet()) {
+		// Powered, detector and activator rails round a curve: blocks with no item of their own,
+		// which the straight rail turns into where it curves and drops as again
+		for (var curved : Rails.CURVED_BY_NAME.entrySet()) {
 			Registry.register(BuiltInRegistries.BLOCK, id(curved.getKey()), curved.getValue());
-			PandoricalApi.content().registerBlock(MOD_ID + ":" + curved.getKey(), new BlockRegistration().baseBlock("minecraft:powered_rail"));
+			PandoricalApi.content().registerBlock(MOD_ID + ":" + curved.getKey(), new BlockRegistration()
+				.baseBlock(standIn(curved.getValue().straight())));
 		}
 		// Rails on walls and ceilings: blocks with no item of their own, laid by the floor rail's
 		// item against a wall or a ceiling and dropping it again
 		for (var entry : MountedRails.BLOCKS.entrySet()) {
 			Registry.register(BuiltInRegistries.BLOCK, id(entry.getKey()), entry.getValue());
-			boolean powered = entry.getValue().defaultBlockState().hasProperty(MountedRailBlock.POWERED);
 			PandoricalApi.content().registerBlock(MOD_ID + ":" + entry.getKey(), new BlockRegistration()
-				.baseBlock(powered ? "minecraft:powered_rail" : "minecraft:rail"));
+				.baseBlock(standIn(entry.getValue().floor())));
 		}
 		// The carts: plain items, each placing a vanilla cart entity with a note on it
 		Map<String, Item> carts = new LinkedHashMap<>(WorkingCarts.ITEMS);
@@ -133,6 +134,14 @@ public class Main implements ModInitializer {
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tabKey, tab);
 
 		LOGGER.info("Loaded");
+	}
+
+	/** The vanilla rail a curved or mounted form of this floor rail stands in with on a Pandorical client. */
+	private static String standIn(Block floor) {
+		if (floor == Blocks.DETECTOR_RAIL) return "minecraft:detector_rail";
+		if (floor == Blocks.ACTIVATOR_RAIL) return "minecraft:activator_rail";
+		if (floor instanceof PoweredRailBlock) return "minecraft:powered_rail";
+		return "minecraft:rail";
 	}
 
 	private static void block(String name, Block block, String base) {

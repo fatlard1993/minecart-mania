@@ -1,5 +1,6 @@
 package justfatlard.minecart_mania.rail;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import justfatlard.minecart_mania.Main;
 import net.minecraft.core.registries.Registries;
@@ -20,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Here the speed lives in the track, which is where a railway keeps it: wood is the vanilla
  * eight, iron is a step up, copper power doubles vanilla and gold power quadruples it. The
  * detector, activator, crossing and junction are iron-made and run at iron's pace. A curved
- * powered rail runs at its straight rail's.
+ * powered, detector or activator rail runs at its straight rail's.
  */
 public final class Rails {
 	private Rails() {}
@@ -39,10 +40,25 @@ public final class Rails {
 		new CurvedPoweredRailBlock((PoweredRailBlock) Blocks.POWERED_RAIL, rail("curved_powered_rail", SoundType.METAL, 0.7F));
 	public static final CurvedPoweredRailBlock CURVED_COPPER_POWERED_RAIL =
 		new CurvedPoweredRailBlock(COPPER_POWERED_RAIL, rail("curved_copper_powered_rail", SoundType.COPPER, 0.7F));
-	/** The curved form of each powered rail, by the rail. */
+	public static final CurvedDetectorRailBlock CURVED_DETECTOR_RAIL =
+		new CurvedDetectorRailBlock((BaseRailBlock) Blocks.DETECTOR_RAIL, rail("curved_detector_rail", SoundType.METAL, 0.7F));
+	public static final CurvedPoweredRailBlock CURVED_ACTIVATOR_RAIL =
+		new CurvedPoweredRailBlock((BaseRailBlock) Blocks.ACTIVATOR_RAIL, rail("curved_activator_rail", SoundType.METAL, 0.7F));
+	/** The curved form of each rail that only lies straight, by the rail. */
 	public static final Map<Block, CurvedPoweredRailBlock> CURVED = Map.of(
 		Blocks.POWERED_RAIL, CURVED_POWERED_RAIL,
-		COPPER_POWERED_RAIL, CURVED_COPPER_POWERED_RAIL);
+		COPPER_POWERED_RAIL, CURVED_COPPER_POWERED_RAIL,
+		Blocks.DETECTOR_RAIL, CURVED_DETECTOR_RAIL,
+		Blocks.ACTIVATOR_RAIL, CURVED_ACTIVATOR_RAIL);
+	/** The curved rails by registry name, in the order they are registered. */
+	public static final Map<String, CurvedPoweredRailBlock> CURVED_BY_NAME = new LinkedHashMap<>();
+
+	static {
+		CURVED_BY_NAME.put("curved_powered_rail", CURVED_POWERED_RAIL);
+		CURVED_BY_NAME.put("curved_copper_powered_rail", CURVED_COPPER_POWERED_RAIL);
+		CURVED_BY_NAME.put("curved_detector_rail", CURVED_DETECTOR_RAIL);
+		CURVED_BY_NAME.put("curved_activator_rail", CURVED_ACTIVATOR_RAIL);
+	}
 
 	private static BlockBehaviour.Properties rail(String name, SoundType sound, float strength) {
 		return BlockBehaviour.Properties.of()
@@ -55,7 +71,7 @@ public final class Rails {
 	 * know. A wall or ceiling rail runs at its floor rail's.
 	 */
 	public static double maxSpeed(BlockState state) {
-		Block block = state.getBlock() instanceof MountedRailBlock mounted ? mounted.floor() : straightOf(state.getBlock());
+		Block block = railOf(state);
 		if (block == WOODEN_RAIL) return WOOD;
 		if (block == COPPER_POWERED_RAIL) return COPPER_POWERED;
 		if (block == Blocks.POWERED_RAIL) return GOLD_POWERED;
@@ -67,17 +83,30 @@ public final class Rails {
 	}
 
 	/**
-	 * A floor rail that boosts and brakes carts: a powered rail of any kind, straight or curved.
-	 * The activator rail is a {@link PoweredRailBlock} too, and takes power, but neither boosts
-	 * nor brakes.
+	 * Track that boosts and brakes carts: a powered rail of any kind, straight, curved, or on a
+	 * wall or ceiling. The activator rail is a {@link PoweredRailBlock} too, and takes power, but
+	 * neither boosts nor brakes.
 	 */
 	public static boolean isPowered(BlockState state) {
-		Block block = state.getBlock();
-		return block != Blocks.ACTIVATOR_RAIL && (block instanceof PoweredRailBlock || block instanceof CurvedPoweredRailBlock);
+		Block rail = railOf(state);
+		return rail != Blocks.ACTIVATOR_RAIL && rail instanceof PoweredRailBlock;
 	}
 
-	/** The rail a curved powered rail is, or the block itself for any other. */
+	/** An activator rail in any of its forms: straight, curved, or on a wall or ceiling. */
+	public static boolean isActivator(BlockState state) {
+		return railOf(state) == Blocks.ACTIVATOR_RAIL;
+	}
+
+	/** The rail a curved rail is, or the block itself for any other. */
 	public static Block straightOf(Block block) {
 		return block instanceof CurvedPoweredRailBlock curved ? curved.straight() : block;
+	}
+
+	/**
+	 * The floor rail a block of track stands for: a wall or ceiling rail's floor rail, a curved
+	 * rail's straight one, or the block itself.
+	 */
+	public static Block railOf(BlockState state) {
+		return state.getBlock() instanceof MountedRailBlock mounted ? mounted.floor() : straightOf(state.getBlock());
 	}
 }

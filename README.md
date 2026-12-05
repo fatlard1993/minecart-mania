@@ -21,6 +21,8 @@ Everything runs on the game's new minecart movement, which this mod switches on 
 
 Detector rails, activator rails, the crossing and the junction are iron and run at iron's pace. Powered rails still need redstone to push; without it they brake, as gold does.
 
+**Powered, detector and activator rails curve.** Vanilla lays them straight only; here one laid round a corner, or shift-clicked to it, takes the curve and still does its job: a curved powered rail pushes, a curved detector lights under a cart, a curved activator activates it. Each drops as its straight rail.
+
 **Rail Crossing.** Two lines cross at grade. A cart on either goes straight through. The crossing sets itself to whichever line a cart arrives on, so two lines never have to agree.
 
 **Rail Junction.** A main line with a branch that merges onto it. A cart down the branch curves onto the main line, to the left of its travel or the right; a cart along the main line goes straight and never turns up the branch. Place it standing on the branch, facing the main line. Shift-click it to flip which way the branch merges, or power it: a signal arriving swings the branch to the other side and a signal leaving swings it back, the way redstone works a fork of vanilla curves. It is drawn as a switch: the branch's rails laid over the main line's, with the frog's gap where the branch crosses the near rail.
@@ -41,11 +43,11 @@ Detector rails, activator rails, the crossing and the junction are iron and run 
 
 **Track bends from one face to the next.** A floor rail under the foot of a climb becomes the bend up onto the wall, and the top of a climb bends over onto a ceiling rail laid beside it. Along a wall, a rail turns up or down where it meets a climb. Shift-click steps a wall or ceiling rail through its shapes, as on the floor.
 
-**Carts ride all of it.** Up a climb a cart slows as it rises and rolls back down if it runs out of speed. Along a wall or a ceiling it neither slows nor speeds up, and under a ceiling it rides upside down, holding on at any speed. Floor, wall, ceiling and back down the far wall is a loop. A powered rail on a climb lifts a cart from a standstill, and an unpowered one holds a cart where it is. At the end of a line a cart stops, as at buffers. A cart can be set down on any of it, every rail runs at its own speed there, the handbrake works, and a furnace cart pushes along the track the way it was pushing when it got on.
+**Carts ride all of it.** Up a climb a cart slows as it rises and rolls back down if it runs out of speed. Along a wall or a ceiling it neither slows nor speeds up, and under a ceiling it rides upside down, holding on at any speed. Floor, wall, ceiling and back down the far wall is a loop. A powered rail on a climb lifts a cart from a standstill, and an unpowered one holds a cart where it is. A detector rail on a wall or ceiling lights while a cart is on it, powering the block it is fixed to and giving a comparator the cart's contents, and an activator rail there does to a cart what it does on the floor. Power runs along powered and activator track from the floor up the wall and over the ceiling. At the end of a line a cart stops, as at buffers. A cart can be set down on any of it, every rail runs at its own speed there, the handbrake works, and a furnace cart pushes along the track the way it was pushing when it got on.
 
 On a Pandorical client a cart is drawn upside down or on end, with its rider; the rider's view turns too, unless they switch that off in Pandorical's settings. A vanilla client sees the carts upright wherever they are.
 
-Wall and ceiling track comes in iron, powered, wooden and copper powered rail. Detector and activator rails, the crossing and the junction go on the floor only. Track bends inside a corner, from floor to wall and wall to ceiling: not over the outside edge of a block, and not round from one wall to another. Dropper and dispenser carts do their work on floor track.
+Wall and ceiling track comes in iron, powered, wooden, copper powered, detector and activator rail. The crossing and the junction go on the floor only. Track bends inside a corner, from floor to wall and wall to ceiling: not over the outside edge of a block, and not round from one wall to another. Dropper and dispenser carts do their work on floor track.
 
 ## Carts
 

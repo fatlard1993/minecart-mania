@@ -5,6 +5,8 @@
     "minecart-mania-justfatlard:cross_rail",
     "minecart-mania-justfatlard:tee_rail",
     "minecart-mania-justfatlard:curved_powered_rail",
-    "minecart-mania-justfatlard:curved_copper_powered_rail"
+    "minecart-mania-justfatlard:curved_copper_powered_rail",
+    "minecart-mania-justfatlard:curved_detector_rail",
+    "minecart-mania-justfatlard:curved_activator_rail"
   ]
 }

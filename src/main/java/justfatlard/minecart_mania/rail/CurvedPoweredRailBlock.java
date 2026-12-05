@@ -8,7 +8,6 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -19,32 +18,33 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.RailShape;
 
 /**
- * A powered rail turned round a curve.
+ * A powered rail turned round a curve, or an activator rail; {@link CurvedDetectorRailBlock}
+ * is the detector's.
  *
- * <p>A powered rail only lies straight or sloped, and its states are vanilla's: every client
- * knows them, so a curve cannot be added to them. Where a powered rail would curve, it is this
- * block instead, which takes every shape a plain rail does, and it goes back to the powered
- * rail when it straightens. It drops and picks as that rail and runs at its speed, the way a
- * wall rail stands for its floor rail.
+ * <p>These rails only lie straight or sloped, and their states are vanilla's: every client
+ * knows them, so a curve cannot be added to them. Where one would curve, it is this block
+ * instead, which takes every shape a plain rail does, and it goes back to the straight rail
+ * when it straightens. It drops and picks as that rail and runs at its speed, the way a wall
+ * rail stands for its floor rail.
  *
  * <p>Not a {@code PoweredRailBlock}: that class fixes its shape to the straight ones and reads
- * them everywhere. It takes power as {@link RailPower} says, along the line of powered track
- * of its kind.
+ * them everywhere. It takes power as {@link RailPower} says, along the line of track of its
+ * kind.
  */
 public class CurvedPoweredRailBlock extends BaseRailBlock {
 	public static final EnumProperty<RailShape> SHAPE = BlockStateProperties.RAIL_SHAPE;
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
-	private final PoweredRailBlock straight;
+	private final BaseRailBlock straight;
 
-	public CurvedPoweredRailBlock(PoweredRailBlock straight, Properties properties) {
+	public CurvedPoweredRailBlock(BaseRailBlock straight, Properties properties) {
 		super(false, properties);
 		this.straight = straight;
 		registerDefaultState(stateDefinition.any().setValue(SHAPE, RailShape.NORTH_EAST).setValue(POWERED, false).setValue(WATERLOGGED, false));
 	}
 
-	/** The powered rail this one is. */
-	public PoweredRailBlock straight() {
+	/** The straight rail this one is. */
+	public BaseRailBlock straight() {
 		return straight;
 	}
 
@@ -84,7 +84,8 @@ public class CurvedPoweredRailBlock extends BaseRailBlock {
 		}
 	}
 
-	private void updatePower(BlockState state, Level level, BlockPos pos) {
+	/** Set {@link #POWERED} to what it should be now. */
+	protected void updatePower(BlockState state, Level level, BlockPos pos) {
 		if (level.isClientSide() || !state.is(this)) return;
 		boolean powered = RailPower.reaches(level, pos, RailPower.REACH);
 		if (powered != state.getValue(POWERED)) {

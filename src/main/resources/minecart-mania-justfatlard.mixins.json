@@ -31,7 +31,8 @@
     "SurfaceRideMixin",
     "SurfaceCatchMixin",
     "CartOnMountedTrackMixin",
-    "PoweredRailSignalMixin"
+    "PoweredRailSignalMixin",
+    "ActivatorRailFormsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
