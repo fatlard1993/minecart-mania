@@ -1,0 +1,82 @@
+{
+  "diagonals": "minecart-mania-justfatlard:block/copper_powered_rail",
+  "keys": [
+    "track"
+  ],
+  "states": {
+    "track=north_south": {
+      "up": "down",
+      "exits": [
+        "north",
+        "south"
+      ]
+    },
+    "track=east_west": {
+      "up": "down",
+      "exits": [
+        "west",
+        "east"
+      ]
+    },
+    "track=ascending_east": {
+      "up": "down",
+      "exits": [
+        "west",
+        "east"
+      ],
+      "rising": "west"
+    },
+    "track=ascending_west": {
+      "up": "down",
+      "exits": [
+        "west",
+        "east"
+      ],
+      "rising": "east"
+    },
+    "track=ascending_north": {
+      "up": "down",
+      "exits": [
+        "south",
+        "north"
+      ],
+      "rising": "south"
+    },
+    "track=ascending_south": {
+      "up": "down",
+      "exits": [
+        "north",
+        "south"
+      ],
+      "rising": "north"
+    },
+    "track=south_east": {
+      "up": "down",
+      "exits": [
+        "south",
+        "east"
+      ]
+    },
+    "track=south_west": {
+      "up": "down",
+      "exits": [
+        "west",
+        "south"
+      ]
+    },
+    "track=north_west": {
+      "up": "down",
+      "exits": [
+        "west",
+        "north"
+      ]
+    },
+    "track=north_east": {
+      "up": "down",
+      "exits": [
+        "north",
+        "east"
+      ]
+    }
+  }
+}

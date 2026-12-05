@@ -651,7 +651,6 @@ def lifted_box(p0, p1, width, y0, y1, faces, rise, along_z):
     foot face's height and climbing a pixel a pixel, and heights above them stretched by root
     two, as the tilt with rescale stretches a slope's own boxes. {@code along_z} says the faces
     are for a box lying along z (a rail) rather than x (a sleeper)."""
-    import math
     s = -1 if rise else 1                       # how the sleepers' tops climb with z
     top = (lambda z: 1 + 16 - z) if rise else (lambda z: 1 + z)
     normal, _ = _norm((0, 1, -s))
@@ -661,23 +660,26 @@ def lifted_box(p0, p1, width, y0, y1, faces, rise, along_z):
         x, z = p
         return (x + normal[0] * off, top(z) + normal[1] * off, z + normal[2] * off)
 
-    q0, q1 = lift(p0), lift(p1)
-    length_dir, length = _norm((q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]))
-    centre = [(a + b) / 2 for a, b in zip(q0, q1)]
-    if along_z:
-        # A rail runs half a pixel past a face, as a slope's own rails do, so the cut square
-        # to the incline hides inside the rail it meets
-        for end, sense in ((p0, -1), (p1, 1)):
-            if min(abs(end[1]), abs(end[1] - 16)) < 1.0E-6:
-                centre = [c + d * sense * 0.25 for c, d in zip(centre, length_dir)]
-                length += 0.5
     dx, dz = p1[0] - p0[0], p1[1] - p0[1]
     flat_length = (dx * dx + dz * dz) ** 0.5
     across = (-dz / flat_length * width, 0, dx / flat_length * width)
     across = (across[0], s * across[2], across[2])
+    # A rail runs half a pixel past a face, as a slope's own rails do, so the cut square to the
+    # incline hides inside the rail it meets
+    overrun = [0.5 if along_z and min(abs(end[1]), abs(end[1] - 16)) < 1.0E-6 else 0 for end in (p0, p1)]
+    return oriented_box(lift(p0), lift(p1), normal, across, (y1 - y0) * 2 ** 0.5, faces, along_z, overrun)
+
+
+def oriented_box(q0, q1, normal, across, thick, faces, along_z, overrun=(0, 0)):
+    """A box from q0 to q1, the middles of its two ends, with its top toward {@code normal}:
+    as wide as {@code across} reaches square to it, {@code thick} deep, and run on past either
+    end by {@code overrun}. Turned by vanilla's three-angle rotation, which takes any turn."""
+    import math
+    length_dir, length = _norm((q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]))
+    centre = [(a + b) / 2 + d * (overrun[1] - overrun[0]) / 2 for a, b, d in zip(q0, q1, length_dir)]
+    length += overrun[0] + overrun[1]
     side, _ = _norm(_cross(normal, length_dir))
     across_width = abs(_dot(across, side))
-    thick = (y1 - y0) * 2 ** 0.5
     if along_z:
         axes, size = (side, normal, length_dir), (across_width, thick, length)
     else:
@@ -704,10 +706,101 @@ def slope_easing(mirror, rise):
     return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
 
 
+# Where a diagonal meets the bend from floor to wall (or wall to ceiling): the bend takes the
+# straight's half of the shared bend, as a slope does, the drawing unrolled onto the quarter
+# pipe. The pipe is flat between its creases, so laid on by distance along the track the
+# drawing keeps every length and angle, and is cut at each crease into pieces that each lie on
+# one flat. Past the easing the bend is its own rails and sleepers. Drawn in the bend's own
+# frame, for a diagonal arriving at its floor end (0) or its wall end (1).
+EASED_BEND_CUT = 6.5   # how far from the end the easing's rails have run straight
+
+
+def bend_facets():
+    """The bend's flats: (start distance, start point, way along, way in) in (z, y)."""
+    line = [(16 + 2 * (x - 16), 16 + 2 * (z - 16)) for x, z in turn_centre_line()]
+    points = [(b, a) for a, b in line]
+    facets, at = [], 0.0
+    for (z0, y0), (z1, y1) in zip(points, points[1:]):
+        length = ((z1 - z0) ** 2 + (y1 - y0) ** 2) ** 0.5
+        tz, ty = (z1 - z0) / length, (y1 - y0) / length
+        nz, ny = -ty, tz
+        if nz * (16 - z0) + ny * (16 - y0) < 0:
+            nz, ny = -nz, -ny
+        facets.append((at, (z0, y0), (tz, ty), (nz, ny), length))
+        at += length
+    return facets, at
+
+
+def bend_eased(end, mirror):
+    facets, total = bend_facets()
+    flip_x = (end == 1) != mirror
+
+    def unroll(x, d):
+        """A point of the straight's drawing, {@code d} in from the face the diagonal crosses."""
+        return (16 - x if flip_x else x), (d if end == 0 else total - d)
+
+    def wrap(xs, h0, h1, width, faces, along_z):
+        """Boxes for a piece of the unrolled drawing from (x, s) to (x, s), cut at the creases."""
+        (xa, sa), (xb, sb) = xs
+        out = []
+        cuts = sorted({sa, sb} | {f[0] for f in facets if min(sa, sb) < f[0] < max(sa, sb)})
+        if sb < sa:
+            cuts.reverse()
+        for u0, u1 in zip(cuts, cuts[1:]):
+            mid = (u0 + u1) / 2
+            facet = next(f for f in reversed(facets) if f[0] <= mid + 1.0E-9)
+            start, (pz, py), (tz, ty), (nz, ny), _ = facet
+
+            def place(u, x):
+                k = u - start
+                h = (h0 + h1) / 2
+                return (x, py + ty * k + ny * h, pz + tz * k + nz * h)
+            fx = lambda u: xa + (xb - xa) * ((u - sa) / (sb - sa) if sb != sa else 0)
+            q0, q1 = place(u0, fx(u0)), place(u1, fx(u1))
+            if along_z:
+                across = (width, 0, 0) if abs(q1[0] - q0[0]) < 1.0E-9 else None
+                if across is None:
+                    # A rail turned across the pipe's flat: its width lies in the flat, square to it
+                    l, _ = _norm((q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]))
+                    across = _cross((0, ny, nz), l)
+                    across = tuple(c * width for c in across)
+            else:
+                across = (0, ty * width, tz * width)
+            out.append(oriented_box(q0, q1, (0, ny, nz), across, h1 - h0, faces, along_z))
+        return out
+
+    elements = []
+    near = lambda u: u <= EASED_BEND_CUT if end == 0 else u >= total - EASED_BEND_CUT
+    # Sleepers: the easing's near the end, the bend's own (one in the middle of every leg) past it
+    for z in TIE_CENTRES:
+        d = 16 - z
+        if d <= EASED_BEND_CUT:
+            (xa, sa), (xb, sb) = unroll(1, d), unroll(15, d)
+            elements += wrap(((xa, sa), (xb, sb)), 0, TIE_HEIGHT, 2, tie_faces(14), False)
+    for start, _, _, _, length in facets:
+        mid = start + length / 2
+        if length >= 2 and not near(mid):
+            elements += wrap(((1, mid), (15, mid)), 0, TIE_HEIGHT, 2, tie_faces(14), False)
+    # Rails: the easing's as far as the cut, then straight on to the bend's far end
+    for column, line in zip(RAILS, ease_rails()):
+        near_line = split_at(split_at(line, 16)[0], 16 - EASED_BEND_CUT)[1]
+        points = [unroll(x, 16 - z) for x, z in near_line]
+        for a, b in zip(points, points[1:]):
+            length = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
+            elements += wrap((a, b), TIE_HEIGHT, TIE_HEIGHT + RAIL_HEIGHT, 2, rail_faces(column, length), True)
+        # The cut end of the near piece (the drawing runs from the cut to the face)
+        cut = points[0]
+        far = (cut[0], total) if end == 0 else (cut[0], 0.0)
+        elements += wrap((cut, far), TIE_HEIGHT, TIE_HEIGHT + RAIL_HEIGHT, 2,
+                         rail_faces(column, abs(far[1] - cut[1])), True)
+    return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
+
+
 def diagonals(directory, name, texture):
     """Four chords under <name>_diagonal_<curve>, eight run ends under
     <name>_diagonal_<curve>_<face> and two easings under <name>_diagonal_end_<hand>, all
-    pointing at <texture>, and the two easings laid on a slope under <name>_diagonal_<rise|fall>_<hand>."""
+    pointing at <texture>; the two easings laid on a slope under <name>_diagonal_<rise|fall>_<hand>,
+    and on the bend from floor to wall under <name>_diagonal_bend_<end>_<hand>."""
     for curve, (cx, cz, angle) in DIAGONALS.items():
         model = diagonal(cx, cz, angle)
         model["textures"]["rail"] = texture
@@ -724,6 +817,10 @@ def diagonals(directory, name, texture):
             model = slope_easing(mirror, rise)
             model["textures"]["rail"] = texture
             write(os.path.join(directory, "models/block", name + "_diagonal_" + way + "_" + hand + ".json"), model)
+        for end in (0, 1):
+            model = bend_eased(end, mirror)
+            model["textures"]["rail"] = texture
+            write(os.path.join(directory, "models/block", name + "_diagonal_bend_" + str(end) + "_" + hand + ".json"), model)
 
 
 def write(path, data):
@@ -1004,6 +1101,36 @@ def mounted_parents(kind):
             "corner": t + "_curved", "corner_mirrored": t + "_curved_mirrored"}
 
 
+DIRECTION_NAMES = {_v(0, 1, 0): "up", _v(0, -1, 0): "down", **{v: k for k, v in DIRS.items()}}
+
+
+def _direction(v):
+    """The face a vector leans furthest toward."""
+    best = max(DIRECTION_NAMES, key=lambda d: _dot(d, v))
+    return DIRECTION_NAMES[best]
+
+
+def lie(ends, side, bent, turn):
+    """How a mounted state lies, for Pandorical's rail diagonals: the face its sleepers sit on
+    and the two ways its track leaves the block, the one going up the incline marked on a
+    slope; for the bend, its turn and, in its own order, where each end leaves and which way is
+    up there. Nothing for the turn round an inside corner."""
+    if bent == "corner":
+        return None
+    if bent:
+        x, y = turn.get("x", 0) // 90, turn.get("y", 0) // 90
+        return {"bend": dict(turn), "ends": [
+            {"exit": _direction(_turn(_v(0, 0, 1), x, y)), "up": _direction(_turn(_v(0, 1, 0), x, y))},
+            {"exit": _direction(_turn(_v(0, 1, 0), x, y)), "up": _direction(_turn(_v(0, 0, 1), x, y))}]}
+    up = _scale(side, 1 / max(abs(c) for c in side))
+    in_plane = lambda e: _add(e, _scale(up, -_dot(e, up)))
+    out = {"up": _direction(up), "exits": [_direction(in_plane(e)) for e in sorted(ends)]}
+    heights = [_dot(e, up) for e in sorted(ends)]
+    if abs(heights[0] - heights[1]) > 1.0E-6:
+        out["rising"] = out["exits"][0 if heights[0] > heights[1] else 1]
+    return out
+
+
 def mounted():
     write(os.path.join(MOD, "models/block/rail_flat_crosswise.json"), flat_crosswise())
     write(os.path.join(MOD, "models/block/rail_curved_mirrored.json"), curved_mirrored())
@@ -1025,11 +1152,21 @@ def mounted():
                     out[full] = {"model": NS + ":block/mounted/" + kind + on + "_" + template, **turn}
             return out
 
-        write(os.path.join(MOD, "blockstates/ceiling_" + kind + ".json"), {"variants": variants(
-            ("track=" + shape, ceiling_shape(shape)) for shape in RAIL_EXITS)})
-        write(os.path.join(MOD, "blockstates/wall_" + kind + ".json"), {"variants": variants(
-            ("facing=" + facing + ",track=" + track, wall_shape(facing, track))
-            for facing in DIRS for track in WALL_TRACKS)})
+        ceiling = [("track=" + shape, ceiling_shape(shape)) for shape in RAIL_EXITS]
+        wall = [("facing=" + facing + ",track=" + track, wall_shape(facing, track)) for facing in DIRS for track in WALL_TRACKS]
+        write(os.path.join(MOD, "blockstates/ceiling_" + kind + ".json"), {"variants": variants(ceiling)})
+        write(os.path.join(MOD, "blockstates/wall_" + kind + ".json"), {"variants": variants(wall)})
+        # How each state lies, so Pandorical can draw diagonals on walls and ceilings as on the
+        # floor, with the floor rail's own diagonal models turned onto the face
+        prefix = texture   # each kind's diagonal models sit beside its texture, under the same name
+        for block, shapes, keys in (("ceiling_" + kind, ceiling, ["track"]), ("wall_" + kind, wall, ["facing", "track"])):
+            states = {}
+            for key, (ends, side, bent) in shapes:
+                described = lie(ends, side, bent, placed(ends, side, bent)[1])
+                if described is not None:
+                    states[key] = described
+            write(os.path.join(MOD, "pandorical/rails/" + block + ".json"),
+                  {"diagonals": prefix, "keys": keys, "states": states})
 
 
 def main():
