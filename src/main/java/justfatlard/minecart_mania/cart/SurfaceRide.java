@@ -31,7 +31,8 @@ import org.jspecify.annotations.Nullable;
  * distance and works out height from the slope. Up a wall there is no horizontal distance and
  * under a ceiling there is no falling onto the rail, so on mounted track the cart is driven here
  * instead: as a speed along the block's path, with gravity pulling along the path, so a climb
- * slows it and a drop speeds it, and level track on a wall or a ceiling neither. A cart never
+ * slows it and a drop speeds it, and level track on a wall or a ceiling neither. The speed is
+ * spent on the way the cart's middle goes, so it takes a bend at the pace it came in at. A cart never
  * falls off mounted track: under a ceiling it holds on at any speed, and one that stalls on a
  * climb rolls back down.
  *
