@@ -50,6 +50,7 @@ public final class PoweredCurves implements FabricClientGameTest {
 				attempt(out, () -> power(level, base.offset(8, 0, 0)));
 				attempt(out, () -> cycle(level, player, base.offset(16, 0, 0)));
 				attempt(out, () -> upTheWall(level, base.offset(20, 0, 0)));
+				attempt(out, () -> goldOntoCopper(level, base.offset(28, 0, 0)));
 				return out;
 			});
 
@@ -115,6 +116,35 @@ public final class PoweredCurves implements FabricClientGameTest {
 		level.setBlockAndUpdate(o.east(2).below(), Blocks.STONE.defaultBlockState());
 		for (BlockPos pos : List.of(o.east(2), o.east(), o, o.north(), o.north(2))) {
 			check(!level.getBlockState(pos).getValue(PoweredRailBlock.POWERED), "a powered curve's line kept itself lit with the redstone gone, at " + pos);
+		}
+	}
+
+	/**
+	 * Gold and copper powered rail laid end to end are one line: redstone under either end lights
+	 * the other, and an activator rail beyond them is a line of its own and stays dark.
+	 */
+	private static void goldOntoCopper(ServerLevel level, BlockPos o) {
+		floor(level, o, 4);
+		BlockState gold = Blocks.POWERED_RAIL.defaultBlockState();
+		BlockState copper = Rails.COPPER_POWERED_RAIL.defaultBlockState();
+		update(level, o, gold);
+		update(level, o.north(), gold);
+		update(level, o.north(2), copper);
+		update(level, o.north(3), copper);
+		update(level, o.north(4), Blocks.ACTIVATOR_RAIL.defaultBlockState());
+		List<BlockPos> line = List.of(o, o.north(), o.north(2), o.north(3));
+
+		for (BlockPos source : List.of(o, o.north(3))) {
+			String from = source.equals(o) ? "the gold end" : "the copper end";
+			level.setBlockAndUpdate(source.below(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+			for (BlockPos pos : line) {
+				check(level.getBlockState(pos).getValue(PoweredRailBlock.POWERED), "redstone under " + from + " does not reach " + pos + " along gold and copper powered rail: " + level.getBlockState(pos));
+			}
+			check(!level.getBlockState(o.north(4)).getValue(PoweredRailBlock.POWERED), "an activator rail beyond copper powered rail was lit by its power, from " + from);
+			level.setBlockAndUpdate(source.below(), Blocks.STONE.defaultBlockState());
+			for (BlockPos pos : line) {
+				check(!level.getBlockState(pos).getValue(PoweredRailBlock.POWERED), "gold and copper powered rail kept themselves lit with the redstone gone, at " + pos);
+			}
 		}
 	}
 
