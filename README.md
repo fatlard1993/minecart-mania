@@ -19,7 +19,7 @@ Everything runs on the game's new minecart movement, which this mod switches on 
 | Copper powered rail | waxed copper | 16 m/s, with power |
 | Powered rail | gold | 32 m/s, with power |
 
-Detector rails, activator rails, the crossing and the junction are iron and run at iron's pace. Powered rails still need redstone to push; without it they brake, as gold does.
+Detector rails, activator rails, the crossing and the junction are iron and run at iron's pace. Powered rails still need redstone to push; without it they brake, as gold does. Gold and copper powered rail laid end to end are one line, so power carries from one onto the other; an activator rail stays a line of its own.
 
 **Powered, detector and activator rails curve.** Vanilla lays them straight only; here one laid round a corner, or shift-clicked to it, takes the curve and still does its job: a curved powered rail pushes, a curved detector lights under a cart, a curved activator activates it. Each drops as its straight rail.
 

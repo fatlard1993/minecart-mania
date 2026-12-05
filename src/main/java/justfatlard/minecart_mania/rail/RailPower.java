@@ -6,6 +6,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -26,12 +27,14 @@ public final class RailPower {
 	public static final int REACH = 8;
 
 	/**
-	 * The rail taking redstone power a block of track is a kind of, or null if it takes none: a
-	 * powered or activator rail, straight, curved, or on a wall or ceiling. A detector is lit by
-	 * carts, not redstone, and is none.
+	 * The line of track taking redstone power a block is part of, or null if it takes none: a
+	 * powered or activator rail, straight, curved, or on a wall or ceiling. Gold and copper
+	 * powered rails are one line, so power runs from one onto the other; an activator rail is a
+	 * line of its own, as in vanilla. A detector is lit by carts, not redstone, and is none.
 	 */
 	public static @Nullable Block kind(BlockState state) {
 		Block rail = Rails.railOf(state);
+		if (rail == Rails.COPPER_POWERED_RAIL) return Blocks.POWERED_RAIL;
 		return rail instanceof PoweredRailBlock ? rail : null;
 	}
 

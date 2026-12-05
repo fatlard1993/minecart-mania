@@ -12,8 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * A powered or activator rail carries power on through the rest of its kind's track: its curved
- * form, and its wall and ceiling rails, so power runs from the floor up a wall. Vanilla looks along a
+ * A powered or activator rail carries power on through the rest of its line's track: its curved
+ * form, its wall and ceiling rails, and for gold and copper powered rails each other, so power
+ * runs from the floor up a wall and from gold onto copper. Vanilla looks along a
  * line of powered rail only for its own block; where the line goes on as another, that block's
  * own reckoning answers for it.
  */
@@ -22,7 +23,7 @@ public abstract class PoweredRailSignalMixin {
 	@Inject(method = "isSameRailWithPower", at = @At("HEAD"), cancellable = true)
 	private void minecartMania$throughCurve(Level level, BlockPos pos, boolean forward, int searchDepth, RailShape dir, CallbackInfoReturnable<Boolean> cir) {
 		BlockState state = level.getBlockState(pos);
-		if (state.is((PoweredRailBlock) (Object) this) || RailPower.kind(state) != (Object) this) return;
+		if (state.is((PoweredRailBlock) (Object) this) || RailPower.kind(state) != RailPower.kind(((PoweredRailBlock) (Object) this).defaultBlockState())) return;
 		cir.setReturnValue(RailPower.reaches(level, pos, RailPower.REACH - searchDepth - 1));
 	}
 }
