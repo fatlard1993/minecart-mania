@@ -40,7 +40,8 @@ import org.jspecify.annotations.Nullable;
  * It is handed back on reaching a floor rail, moving along it. Where the track wraps over the
  * edge of a block, the top of a climb onto a floor rail on top of the wall, the cart turns over
  * the edge and runs on level; one running off a floor rail there is taken over and down. At the
- * end of a line it stops, as at buffers.
+ * end of a line it stops, as at buffers, unless it is going fast enough to fly off it: see
+ * {@link Jumps}.
  *
  * <p>Whatever else changes the cart's motion in its tick (the handbrake, a chain, a furnace) has
  * done so before this runs; the part of that motion along the track is the cart's speed.
@@ -245,7 +246,7 @@ public final class SurfaceRide {
 				speed = Math.abs(speed) < HOLD ? 0 : speed * 0.5;
 			}
 		}
-		double max = Rails.maxSpeed(state) / 20.0 * (cart.isInWater() ? 0.5 : 1.0);
+		double max = Jumps.capFor(cart, Rails.maxSpeed(state) / 20.0 * (cart.isInWater() ? 0.5 : 1.0));
 		speed = Math.clamp(speed, -max, max);
 
 		NewMinecartBehavior behavior = cart.getBehavior() instanceof NewMinecartBehavior n ? n : null;
@@ -253,6 +254,7 @@ public final class SurfaceRide {
 		double left = Math.abs(speed);
 		int direction = speed >= 0 ? 1 : -1;
 		Vec3 handOff = null;
+		Vec3 away = null;
 		while (left > 1.0E-7) {
 			double length = path.length();
 			double reach = direction > 0 ? (1 - t) * length : t * length;
@@ -287,10 +289,24 @@ public final class SurfaceRide {
 				}
 				break;
 			} else {
-				// The end of the line: the cart stops there, as at buffers
+				// The end of the line: the cart stops there, as at buffers, or flies off it fast
+				away = Jumps.offMountedEnd(cart, level, end, Math.abs(speed));
+				if (away != null) break;
 				speed = 0;
 				left = 0;
 			}
+		}
+
+		if (away != null) {
+			step(cart, behavior, path, t, start);
+			// Clear of the face it rode, which a cart's box reaches a hair into on a wall
+			cart.noPhysics = true;
+			cart.move(MoverType.SELF, path.up(t).scale(0.06));
+			cart.noPhysics = false;
+			RIDES.remove(cart.getUUID());
+			PandoricalApi.entityOrientations().clear(cart);
+			Jumps.takeOff(cart, level, away);
+			return;
 		}
 
 		if (handOff != null) {

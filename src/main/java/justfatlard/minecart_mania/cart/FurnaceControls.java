@@ -328,6 +328,9 @@ public final class FurnaceControls {
 			return;
 		}
 		if (!hasFuel || cart.push.lengthSqr() < 1.0E-6) return;
+		// In the air, or its train going over a jump: the throttle's cap would hold the whole
+		// motion, up and down and all, and the push points nowhere a flight goes
+		if (Jumps.isAloft(cart) || Jumps.inFlight(cart)) return;
 		// On wall and ceiling track it pushes along the track, the way it was pushing when it got
 		// on: its push points across the floor, which is no way at all up a wall.
 		Vec3 along = SurfaceRide.pushAlong(cart);
@@ -343,7 +346,7 @@ public final class FurnaceControls {
 	public static double maxSpeedFor(MinecartFurnace cart) {
 		if (!(cart.level() instanceof ServerLevel level)) return 0.4;
 		double rail = justfatlard.minecart_mania.rail.Rails.maxSpeed(level.getBlockState(cart.getCurrentBlockPosOrRailBelow()));
-		return rail / 20.0 * of(cart).level() / 4.0;
+		return Jumps.capFor(cart, rail / 20.0 * of(cart).level() / 4.0);
 	}
 
 	/** Fuel burnt per tick beyond vanilla's one: a hotter fire is a shorter one. */

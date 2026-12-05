@@ -311,7 +311,7 @@ public final class ChainLinks {
 			List<AbstractMinecart> train = train(level, cart);
 			for (AbstractMinecart member : train) done.add(member.getUUID());
 			boolean ring = train.size() > 2 && linked(train.getFirst(), train.getLast());
-			pull(train, ring);
+			if (!pullInFlight(level, train, ring)) pull(train, ring);
 		}
 	}
 
@@ -322,6 +322,11 @@ public final class ChainLinks {
 			if (level.getEntity(id) instanceof AbstractMinecart partner && partner.isAlive()) out.add(partner);
 		}
 		return out;
+	}
+
+	/** The train this cart is in, in order from one end to the other: every cart chained to it here, and the cart itself. */
+	public static List<AbstractMinecart> trainOf(ServerLevel level, AbstractMinecart cart) {
+		return train(level, cart);
 	}
 
 	/** The train this cart is in, in order from one end to the other; round a ring, from anywhere. */
@@ -384,5 +389,71 @@ public final class ChainLinks {
 			if (cart.getId() < partner.getId()) ChainVisual.update(cart, partner, d);
 			else ChainVisual.update(partner, cart, d);
 		}
+	}
+
+	/**
+	 * A train going over a jump: the carts in the air are where the flight puts them, and the
+	 * rest, on the track before the end or down on the rail beyond it, run at the train's speed
+	 * along their track, toward the front of the train, with the chain worked only between carts
+	 * that are both on the track. Until the first cart comes down the train's speed is the speed
+	 * it is flying at; once it is down, the speed of the carts on the track, as on any track.
+	 * False where the train is not going over a jump, or has just finished.
+	 */
+	private static boolean pullInFlight(ServerLevel level, List<AbstractMinecart> train, boolean ring) {
+		Jumps.Flight flight = Jumps.flightOf(train);
+		if (flight == null || !Jumps.advance(level, flight, train)) return false;
+		int n = train.size();
+		int lead = 0;
+		for (int i = 0; i < n; i++) if (train.get(i).getUUID().equals(flight.lead)) lead = i;
+		boolean[] onTrack = new boolean[n];
+		Vec3[] ways = new Vec3[n];
+		double sum = 0;
+		int counted = 0;
+		for (int i = 0; i < n; i++) {
+			AbstractMinecart cart = train.get(i);
+			onTrack[i] = !Jumps.isAloft(cart) && (cart.isOnRails() || SurfaceRide.isRiding(cart));
+			if (!onTrack[i]) continue;
+			int front = i == lead ? -1 : i < lead ? i + 1 : i - 1;
+			ways[i] = forward(cart, front < 0 ? null : train.get(front));
+			sum += cart.getDeltaMovement().dot(ways[i]);
+			counted++;
+		}
+		if (flight.hasLanded()) flight.speed = counted > 0 ? Math.max(0.0, sum / counted) : 0.0;
+		for (int i = 0; i < n; i++) {
+			if (onTrack[i]) train.get(i).setDeltaMovement(ways[i].scale(flight.speed));
+		}
+		for (int i = 0; i < (ring ? n : n - 1); i++) {
+			int j = (i + 1) % n;
+			AbstractMinecart cart = train.get(i);
+			AbstractMinecart partner = train.get(j);
+			Vec3 gap = partner.position().subtract(cart.position());
+			double d = gap.length();
+			if (onTrack[i] && onTrack[j] && d > 1.0E-4) {
+				Vec3 dir = gap.scale(1.0 / d);
+				double error = Math.abs(d - REST) <= GIVE ? 0.0 : d - REST;
+				double fix = Math.clamp(error * RESTORE, -FIX_MOST, FIX_MOST);
+				cart.setDeltaMovement(cart.getDeltaMovement().add(alongTrack(cart, dir).scale(fix / 2.0)));
+				partner.setDeltaMovement(partner.getDeltaMovement().subtract(alongTrack(partner, dir).scale(fix / 2.0)));
+			}
+			if (cart.getId() < partner.getId()) ChainVisual.update(cart, partner, d);
+			else ChainVisual.update(partner, cart, d);
+		}
+		return true;
+	}
+
+	/**
+	 * The way a cart on the track runs toward the front of its train: along its track, turned
+	 * toward the cart ahead of it where the track leans that way at all, else the way it is going.
+	 */
+	private static Vec3 forward(AbstractMinecart cart, AbstractMinecart front) {
+		Vec3 moving = cart.getDeltaMovement();
+		Vec3 track = SurfaceRide.tangentOf(cart);
+		if (track == null && moving.lengthSqr() > 1.0E-8) track = moving.normalize();
+		Vec3 chord = front == null ? Vec3.ZERO : front.position().subtract(cart.position());
+		if (track == null) return chord.horizontal().normalize();
+		double lean = chord.lengthSqr() < 1.0E-8 ? 0.0 : track.dot(chord.normalize());
+		if (lean > 0.2) return track;
+		if (lean < -0.2) return track.reverse();
+		return moving.dot(track) >= 0 ? track : track.reverse();
 	}
 }

@@ -1,9 +1,13 @@
 package justfatlard.minecart_mania.cart;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import justfatlard.minecart_mania.rail.Rails;
+import justfatlard.minecart_mania.rail.TrackPath;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,79 +16,242 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
- * A cart driven fast up a powered slope that ends in the air jumps.
+ * A cart running fast off the sudden end of its track flies.
  *
- * <p>The new movement already sends a cart off the top of a slope with nothing beyond it moving
- * up the slope, but the moment it is off the rails it is held to the world's minecart speed, a
- * vanilla eight metres a second, across the ground and not up: a gold-rail cart lost three
+ * <p>Off the rails vanilla holds a cart to the world's minecart speed across the ground, eight
+ * metres a second, but not up or down: a gold-rail cart off the top of a slope lost three
  * quarters of its pace sideways while keeping all of it upward, popped nearly straight up and
- * came down on the ramp it left. Here a cart leaving the top of a lit powered slope at speed is
- * let go along the slope at the speed it had, and flies on under gravity and the air's drag,
- * held to no speed, until it comes down: onto rail, which it rides on from there, or onto
- * anything else, where it rolls free as any cart off its rails does.
+ * came down on the ramp it left, and one off a level end dropped at a fraction of the pace it
+ * had. Wall and ceiling track held a cart at its end at any speed. Here a cart going fast enough
+ * off an end with air beyond it is let go along the track at the speed it had, and flies on
+ * under gravity and the air's drag, held to no speed, until it comes down: onto rail, which it
+ * rides on at the speed it came down with, or onto anything else, where it rolls free as any
+ * cart off its rails does.
  *
- * <p>Not a jump: a slope whose top meets ground, since a climb onto a ledge rolls onto the
- * ledge; a slope that goes on into more track, which is never off the rails; a slow cart; an
- * unlit or unpowered slope; a cart on wall or ceiling track, which its own ride keeps hold of;
- * a chained cart, whose chain holds it to its train; and a furnace cart, whose throttle caps
- * its motion up as well as along.
+ * <p>How fast is fast enough depends on the end. Off the top of a slope, five metres a second
+ * ({@link #LEAST_SLOPE}). Off a level end, or the foot of a slope, faster than the world's
+ * minecart speed: slower than that vanilla already lets the cart go at its own pace, and that
+ * is already a jump of its own size. Off the end of wall or ceiling track, faster than the same
+ * speed; slower, it stops there as at buffers, as it always has. Off the top of a climb the cart
+ * is thrown up and a little out from the wall, not straight up to fall back down it.
+ *
+ * <p>Not a jump: an end that meets ground, which a cart rolls onto, the top of a climb onto a
+ * ledge too; an end against a wall, which it runs into; a slope that goes on into more track,
+ * which is never off the rails; and a train laying its own line ahead of itself, which stops at
+ * the end of what it has laid as it always has.
+ *
+ * <p>A chained train goes over as one: see {@link Flight}.
  */
 public final class Jumps {
 	private Jumps() {}
 
-	/** Blocks a tick, across the ground, a cart must be making to jump: five metres a second. */
-	private static final double LEAST = 0.25;
+	/** Blocks a tick, across the ground, a cart must be making to jump off the top of a slope: five metres a second. */
+	private static final double LEAST_SLOPE = 0.25;
+	/** How much of its speed a cart off the top of a climb is thrown out from the wall with. */
+	private static final double OUT_FROM_WALL = 0.25;
+	/** How near where its train took off a cart must leave its own track to follow the train over. */
+	private static final double JOIN_REACH = 2.0;
+	/** The least room between one cart and the next of a train in the air, centre to centre, along its flight. */
+	private static final double LEAST_GAP = 1.1;
+	/** A train's flight lasting longer than this, in ticks, has gone wrong, and its carts are let go. */
+	private static final int FLIGHT_MOST = 600;
+	/** Ticks a train in the air may make no headway before its carts are let go to fall. */
+	private static final int STALL_MOST = 20;
 
-	/** The tick each cart in the air was last flown. */
+	/** The tick each cart flying on its own was last flown. */
 	private static final Map<UUID, Long> FLIGHTS = new ConcurrentHashMap<>();
+	/** The flight of each cart of a chained train going over a jump, every cart of the train sharing one. */
+	private static final Map<UUID, Flight> TRAINS = new ConcurrentHashMap<>();
+
+	/**
+	 * A chained train going over a jump, as one train.
+	 *
+	 * <p>Its first cart off the end flies free, and where it flies is kept, a point a tick: the
+	 * train's path through the air. Every cart after it leaves the end in its turn and is carried
+	 * along that path, as far behind the first as it was when it left, so the train holds its
+	 * length in the air and every cart takes the same arc. The carts still on the track before
+	 * the end are run at the speed the first is flying at, so they come off the end spaced as
+	 * they were. Once the first comes down on rail the path goes on along the rail behind it,
+	 * the train runs at the speed of the carts on the track, and each cart still in the air is
+	 * set down on the rail where the first came down. The chain's own pull, a rod between carts on
+	 * the track, is not worked between carts in the air, where it would haul them toward the ramp.
+	 */
+	public static final class Flight {
+		final UUID lead;
+		private final long began;
+		private final List<Vec3> path = new ArrayList<>();
+		private final List<Double> along = new ArrayList<>();
+		/** Carts riding the path: how far behind the first along it. */
+		private final Map<UUID, Double> behind = new ConcurrentHashMap<>();
+		/** Carts set down on the rail where the first came down. */
+		private final Set<UUID> down = new HashSet<>();
+		private double lastBehind;
+		/** The point on the path where the first came down on rail; -1 while it is in the air. */
+		private int landed = -1;
+		private boolean broken;
+		private int stalled;
+		/** The train's speed along its path, blocks a tick. */
+		double speed;
+
+		private Flight(UUID lead, long began) {
+			this.lead = lead;
+			this.began = began;
+		}
+
+		boolean hasLanded() {
+			return landed >= 0;
+		}
+
+		private void record(Vec3 at) {
+			if (!path.isEmpty() && at.distanceToSqr(path.getLast()) < 1.0E-10) return;
+			along.add(path.isEmpty() ? 0.0 : along.getLast() + at.distanceTo(path.getLast()));
+			path.add(at);
+		}
+
+		private double reach() {
+			return along.getLast();
+		}
+
+		/** The segment of the path a point {@code a} along it falls in, by its first point. */
+		private int segment(double a) {
+			int low = 0, high = path.size() - 2;
+			while (low < high) {
+				int mid = (low + high + 1) >>> 1;
+				if (along.get(mid) <= a) low = mid;
+				else high = mid - 1;
+			}
+			return low;
+		}
+
+		private Vec3 at(double a) {
+			if (path.size() == 1) return path.getFirst();
+			int i = segment(a);
+			double length = along.get(i + 1) - along.get(i);
+			double t = length < 1.0E-9 ? 1.0 : Math.clamp((a - along.get(i)) / length, 0.0, 1.0);
+			return path.get(i).lerp(path.get(i + 1), t);
+		}
+
+		private Vec3 way(double a) {
+			if (path.size() == 1) return Vec3.ZERO;
+			int i = segment(a);
+			return path.get(i + 1).subtract(path.get(i)).normalize();
+		}
+	}
 
 	public static void register() {
-		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> FLIGHTS.remove(entity.getUUID()));
+		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+			FLIGHTS.remove(entity.getUUID());
+			TRAINS.remove(entity.getUUID());
+		});
 	}
 
 	public static void clear() {
 		FLIGHTS.clear();
+		TRAINS.clear();
 	}
 
+	/** Flying on its own, launched off an end this tick or the last. */
 	public static boolean isFlying(AbstractMinecart cart) {
 		Long last = FLIGHTS.get(cart.getUUID());
 		return last != null && cart.level().getGameTime() - last <= 1;
 	}
 
+	/** In the air: flying on its own, or carried along its train's flight. */
+	public static boolean isAloft(AbstractMinecart cart) {
+		if (isFlying(cart)) return true;
+		Flight flight = TRAINS.get(cart.getUUID());
+		return flight != null && flight.behind.containsKey(cart.getUUID());
+	}
+
+	/** One of a chained train going over a jump, in the air or not yet. */
+	public static boolean inFlight(AbstractMinecart cart) {
+		return TRAINS.containsKey(cart.getUUID());
+	}
+
 	/**
-	 * A cart off its rails this tick: launched off a slope, or flown on through the air. False
-	 * where it is neither, and vanilla's own handling of a cart off its rails goes ahead.
+	 * The most a cart may go, given the most its track allows: while its train is going over a
+	 * jump, never less than the train's own speed, so a cart on fast track behind the jump is not
+	 * held back while the first cart flies on ahead of it and the chain between them stretches.
+	 */
+	public static double capFor(AbstractMinecart cart, double cap) {
+		Flight flight = TRAINS.get(cart.getUUID());
+		return flight == null ? cap : Math.max(cap, flight.speed);
+	}
+
+	public static @Nullable Flight flightOf(List<AbstractMinecart> train) {
+		for (AbstractMinecart cart : train) {
+			Flight flight = TRAINS.get(cart.getUUID());
+			if (flight != null) return flight;
+		}
+		return null;
+	}
+
+	/**
+	 * A cart off its rails this tick: launched off an end, flown on through the air, or carried
+	 * along its train's flight. False where it is none of these, and vanilla's own handling of a
+	 * cart off its rails goes ahead.
 	 */
 	public static boolean fly(AbstractMinecart cart, ServerLevel level, float drag) {
 		long now = level.getGameTime();
-		Long last = FLIGHTS.get(cart.getUUID());
+		UUID id = cart.getUUID();
+		Long last = FLIGHTS.get(id);
 		if (last != null && last == now) return true;
+		Flight flight = TRAINS.get(id);
+		if (flight != null && !id.equals(flight.lead)) {
+			if (flight.behind.containsKey(id) || !flight.down.contains(id) && join(flight, cart)) {
+				follow(cart, level, flight);
+				return true;
+			}
+		}
 		boolean launched = false;
 		if (!isFlying(cart)) {
-			FLIGHTS.remove(cart.getUUID());
+			FLIGHTS.remove(id);
 			if (!launch(cart, level)) return false;
 			launched = true;
+			begin(cart, level);
 		} else if (cart.onGround()) {
 			// Down off the rails: a cart that lands on rail is back on them before it gets here
-			FLIGHTS.remove(cart.getUUID());
+			FLIGHTS.remove(id);
+			if (flight != null) flight.broken = true;
 			return false;
 		}
-		FLIGHTS.put(cart.getUUID(), now);
-		cart.move(MoverType.SELF, cart.getDeltaMovement());
+		FLIGHTS.put(id, now);
+		Vec3 motion = cart.getDeltaMovement();
+		boolean ontoRail = !launched && railAlong(level, cart.position(), motion);
+		// Coming down on rail is riding on, not a fall
+		if (ontoRail) cart.resetFallDistance();
+		cart.move(MoverType.SELF, motion);
+		if (ontoRail && (cart.onGround() || BaseRailBlock.isRail(level.getBlockState(cart.getCurrentBlockPosOrRailBelow())))) {
+			// Down on rail, riding on along it at the speed it came down with
+			Vec3 across = motion.horizontal();
+			if (across.lengthSqr() > 1.0E-8) cart.setDeltaMovement(across.normalize().scale(motion.length()));
+			return true;
+		}
 		if (!cart.onGround() || launched) cart.setDeltaMovement(cart.getDeltaMovement().scale(drag));
 		return true;
 	}
 
+	/** Whether there is rail anywhere along a tick's flight from {@code from}, where the cart may come down on it. */
+	private static boolean railAlong(ServerLevel level, Vec3 from, Vec3 motion) {
+		for (int i = 1; i <= 4; i++) {
+			BlockPos pos = BlockPos.containing(from.add(motion.scale(i / 4.0)));
+			if (!level.hasChunkAt(pos)) continue;
+			if (BaseRailBlock.isRail(level.getBlockState(pos)) || BaseRailBlock.isRail(level.getBlockState(pos.below()))) return true;
+		}
+		return false;
+	}
+
 	/**
-	 * Whether the cart has just run off the top of a lit powered slope into the air, fast; if so
-	 * it is set going along the slope. One run off the top of any slope onto ground is put on the
-	 * level instead, so it rolls onto the ledge rather than being popped up off it by the climb's
-	 * own motion.
+	 * Whether the cart has just run off the end of floor track into the air, fast enough; if so it
+	 * is set going the way the track left it. One run off the top of any slope onto ground is put
+	 * on the level instead, so it rolls onto the ledge rather than being popped up off it by the
+	 * climb's own motion.
 	 */
 	private static boolean launch(AbstractMinecart cart, ServerLevel level) {
 		if (SurfaceRide.isRiding(cart)) return false;
@@ -98,21 +265,150 @@ public final class Jumps {
 			BlockState state = level.getBlockState(pos);
 			if (!(state.getBlock() instanceof BaseRailBlock rail)) continue;
 			RailShape shape = state.getValue(rail.getShapeProperty());
-			if (Headings.riseOf(shape) != heading) return false;
 			BlockPos beyond = pos.relative(heading);
-			if (level.getBlockState(beyond).isFaceSturdy(level, beyond, Direction.UP)) {
-				// Ground beyond the top is a ledge the cart rolls onto, not an edge to leave
-				if (motion.y > 0) cart.setDeltaMovement(across.x, 0, across.z);
-				return false;
+			if (!level.hasChunkAt(beyond)) return false;
+			if (Headings.riseOf(shape) == heading) {
+				if (level.getBlockState(beyond).isFaceSturdy(level, beyond, Direction.UP)) {
+					// Ground beyond the top is a ledge the cart rolls onto, not an edge to leave
+					if (motion.y > 0) cart.setDeltaMovement(across.x, 0, across.z);
+					return false;
+				}
+				if (BaseRailBlock.isRail(level.getBlockState(beyond)) || BaseRailBlock.isRail(level.getBlockState(beyond.above()))) return false;
+				if (speed < LEAST_SLOPE || laysTrackAhead(level, cart)) return false;
+				cart.setDeltaMovement(new Vec3(heading.getStepX() * speed, speed, heading.getStepZ() * speed));
+				return true;
 			}
-			if (BaseRailBlock.isRail(level.getBlockState(beyond)) || BaseRailBlock.isRail(level.getBlockState(beyond.above()))) return false;
-			if (speed < LEAST || !ChainLinks.linksOf(cart).isEmpty()) return false;
-			// A furnace cart's throttle caps its whole motion, up and all, every tick
-			if (cart instanceof net.minecraft.world.entity.vehicle.minecart.MinecartFurnace) return false;
-			if (!Rails.isPowered(state) || !state.getValue(BlockStateProperties.POWERED)) return false;
-			cart.setDeltaMovement(new Vec3(heading.getStepX() * speed, speed, heading.getStepZ() * speed));
+			// Off a level end, or the foot of a slope run down: the cart is in the block past the rail
+			if (!pos.equals(back)) return false;
+			if (BaseRailBlock.isRail(level.getBlockState(beyond)) || BaseRailBlock.isRail(level.getBlockState(beyond.below()))) return false;
+			if (!level.getBlockState(beyond).getCollisionShape(level, beyond).isEmpty()) return false;
+			BlockPos under = beyond.below();
+			if (level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) return false;
+			if (speed <= offRailSpeed(level) || laysTrackAhead(level, cart)) return false;
+			// Already going the way the track left it, down a slope's foot and all
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * A cart on wall or ceiling track running off the end of its line at {@code speed}, blocks a
+	 * tick: the way it flies off, or null where it stops there as at buffers. A cart whose train
+	 * has gone over ahead of it follows at any speed.
+	 */
+	public static @Nullable Vec3 offMountedEnd(AbstractMinecart cart, ServerLevel level, TrackPath.End end, double speed) {
+		Flight flight = TRAINS.get(cart.getUUID());
+		boolean following = flight != null && !cart.getUUID().equals(flight.lead) && !flight.down.contains(cart.getUUID())
+			&& end.point().distanceTo(flight.path.getFirst()) < JOIN_REACH;
+		if (!following && (speed <= offRailSpeed(level) || laysTrackAhead(level, cart))) return null;
+		BlockPos into = BlockPos.containing(end.point().add(end.up().scale(0.45)).add(end.out().scale(0.5)));
+		if (!level.hasChunkAt(into) || !level.getBlockState(into).getCollisionShape(level, into).isEmpty()) return null;
+		Vec3 away = end.out().scale(speed);
+		// Off the top of a climb: up and out from the wall, not straight up to come back down it
+		if (end.out().y > 0.5) away = away.add(end.up().scale(speed * OUT_FROM_WALL));
+		return away;
+	}
+
+	/** A cart let go off the end of wall or ceiling track, already set where it leaves: in the air from here. */
+	public static void takeOff(AbstractMinecart cart, ServerLevel level, Vec3 away) {
+		cart.setDeltaMovement(away);
+		// Still marked on rails from the floor it came up off, which would read as down already
+		cart.setOnRails(false);
+		Flight flight = TRAINS.get(cart.getUUID());
+		if (flight != null && !cart.getUUID().equals(flight.lead) && join(flight, cart)) return;
+		FLIGHTS.put(cart.getUUID(), level.getGameTime());
+		begin(cart, level);
+	}
+
+	/** The world's minecart speed, blocks a tick: what vanilla holds a cart to off its rails. */
+	private static double offRailSpeed(ServerLevel level) {
+		int perSecond = level.getGameRules().get(GameRules.MAX_MINECART_SPEED);
+		return perSecond / 20.0;
+	}
+
+	/** Whether this cart, or its train, lays rail ahead of itself: it waits at the end of its line for the next rail. */
+	private static boolean laysTrackAhead(ServerLevel level, AbstractMinecart cart) {
+		if (ChainLinks.linksOf(cart).isEmpty()) return WorkingCarts.laysRailAhead(cart);
+		for (AbstractMinecart member : ChainLinks.trainOf(level, cart)) {
+			if (WorkingCarts.laysRailAhead(member)) return true;
+		}
+		return false;
+	}
+
+	/** A chained cart has just taken off: its train goes over after it. */
+	private static void begin(AbstractMinecart cart, ServerLevel level) {
+		if (ChainLinks.linksOf(cart).isEmpty() || TRAINS.containsKey(cart.getUUID())) return;
+		Flight flight = new Flight(cart.getUUID(), level.getGameTime());
+		flight.record(cart.position());
+		for (AbstractMinecart member : ChainLinks.trainOf(level, cart)) TRAINS.put(member.getUUID(), flight);
+	}
+
+	/** A cart of the train come off the end where the first did: it rides the path from here. */
+	private static boolean join(Flight flight, AbstractMinecart cart) {
+		if (flight.path.isEmpty() || cart.position().distanceTo(flight.path.getFirst()) > JOIN_REACH) return false;
+		double at = Math.max(0.0, cart.position().subtract(flight.path.getFirst()).dot(flight.way(0.0)));
+		double behind = Math.max(flight.reach() - at, flight.lastBehind + LEAST_GAP);
+		flight.lastBehind = behind;
+		flight.behind.put(cart.getUUID(), behind);
+		return true;
+	}
+
+	/** A cart of a train in the air, carried on along the train's path; set down on the rail once it reaches where the first came down. */
+	private static void follow(AbstractMinecart cart, ServerLevel level, Flight flight) {
+		UUID id = cart.getUUID();
+		double a = Math.max(0.0, flight.reach() - flight.behind.get(id));
+		Vec3 step = flight.at(a).subtract(cart.position());
+		cart.resetFallDistance();
+		cart.move(MoverType.SELF, step);
+		if (flight.hasLanded() && a >= flight.along.get(flight.landed)) {
+			Vec3 across = flight.way(a).horizontal();
+			cart.setDeltaMovement(across.lengthSqr() > 1.0E-8 ? across.normalize().scale(flight.speed) : Vec3.ZERO);
+			flight.behind.remove(id);
+			flight.down.add(id);
+			FLIGHTS.remove(id);
+			return;
+		}
+		cart.setDeltaMovement(step);
+	}
+
+	/**
+	 * A train going over a jump, at the start of a tick, before any of its carts move: the first
+	 * cart's place added to the path, and whether it has come down. False once the flight is over,
+	 * every cart down on the rail beyond, or has gone wrong, the train lost its first cart or the
+	 * first came down off the rails; the train is pulled as usual again, and any cart still in the
+	 * air flies on as it is going.
+	 */
+	static boolean advance(ServerLevel level, Flight flight, List<AbstractMinecart> train) {
+		AbstractMinecart lead = null;
+		for (AbstractMinecart cart : train) if (cart.getUUID().equals(flight.lead)) lead = cart;
+		if (lead == null || !lead.isAlive() || flight.broken || flight.stalled > STALL_MOST
+				|| level.getGameTime() - flight.began > FLIGHT_MOST) {
+			end(level, flight, true);
+			return false;
+		}
+		double before = flight.reach();
+		flight.record(lead.position());
+		double headway = flight.reach() - before;
+		if (!flight.hasLanded()) {
+			if (lead.isOnRails() && flight.path.size() > 1) flight.landed = flight.path.size() - 1;
+			else flight.speed = headway;
+		}
+		flight.stalled = !flight.behind.isEmpty() && headway < 0.01 ? flight.stalled + 1 : 0;
+		if (flight.hasLanded() && flight.behind.isEmpty()) {
+			boolean over = true;
+			for (AbstractMinecart cart : train) {
+				if (cart != lead && !flight.down.contains(cart.getUUID())) over = false;
+			}
+			if (over) {
+				end(level, flight, false);
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static void end(ServerLevel level, Flight flight, boolean letGo) {
+		TRAINS.values().removeIf(f -> f == flight);
+		if (letGo) for (UUID id : flight.behind.keySet()) FLIGHTS.put(id, level.getGameTime());
 	}
 }
