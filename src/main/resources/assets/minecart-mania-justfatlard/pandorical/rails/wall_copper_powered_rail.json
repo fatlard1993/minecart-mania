@@ -1,0 +1,298 @@
+{
+  "diagonals": "minecart-mania-justfatlard:block/copper_powered_rail",
+  "keys": [
+    "facing",
+    "track"
+  ],
+  "states": {
+    "facing=north,track=along": {
+      "up": "south",
+      "exits": [
+        "west",
+        "east"
+      ]
+    },
+    "facing=north,track=climb": {
+      "up": "south",
+      "exits": [
+        "down",
+        "up"
+      ]
+    },
+    "facing=north,track=up_left": {
+      "up": "south",
+      "exits": [
+        "west",
+        "up"
+      ]
+    },
+    "facing=north,track=up_right": {
+      "up": "south",
+      "exits": [
+        "up",
+        "east"
+      ]
+    },
+    "facing=north,track=down_left": {
+      "up": "south",
+      "exits": [
+        "west",
+        "down"
+      ]
+    },
+    "facing=north,track=down_right": {
+      "up": "south",
+      "exits": [
+        "down",
+        "east"
+      ]
+    },
+    "facing=north,track=from_floor": {
+      "bend": {},
+      "ends": [
+        {
+          "exit": "south",
+          "up": "up"
+        },
+        {
+          "exit": "up",
+          "up": "south"
+        }
+      ]
+    },
+    "facing=north,track=to_ceiling": {
+      "bend": {
+        "x": 180,
+        "y": 180
+      },
+      "ends": [
+        {
+          "exit": "south",
+          "up": "down"
+        },
+        {
+          "exit": "down",
+          "up": "south"
+        }
+      ]
+    },
+    "facing=south,track=along": {
+      "up": "north",
+      "exits": [
+        "west",
+        "east"
+      ]
+    },
+    "facing=south,track=climb": {
+      "up": "north",
+      "exits": [
+        "down",
+        "up"
+      ]
+    },
+    "facing=south,track=up_left": {
+      "up": "north",
+      "exits": [
+        "up",
+        "east"
+      ]
+    },
+    "facing=south,track=up_right": {
+      "up": "north",
+      "exits": [
+        "west",
+        "up"
+      ]
+    },
+    "facing=south,track=down_left": {
+      "up": "north",
+      "exits": [
+        "down",
+        "east"
+      ]
+    },
+    "facing=south,track=down_right": {
+      "up": "north",
+      "exits": [
+        "west",
+        "down"
+      ]
+    },
+    "facing=south,track=from_floor": {
+      "bend": {
+        "y": 180
+      },
+      "ends": [
+        {
+          "exit": "north",
+          "up": "up"
+        },
+        {
+          "exit": "up",
+          "up": "north"
+        }
+      ]
+    },
+    "facing=south,track=to_ceiling": {
+      "bend": {
+        "x": 180
+      },
+      "ends": [
+        {
+          "exit": "north",
+          "up": "down"
+        },
+        {
+          "exit": "down",
+          "up": "north"
+        }
+      ]
+    },
+    "facing=east,track=along": {
+      "up": "west",
+      "exits": [
+        "north",
+        "south"
+      ]
+    },
+    "facing=east,track=climb": {
+      "up": "west",
+      "exits": [
+        "down",
+        "up"
+      ]
+    },
+    "facing=east,track=up_left": {
+      "up": "west",
+      "exits": [
+        "north",
+        "up"
+      ]
+    },
+    "facing=east,track=up_right": {
+      "up": "west",
+      "exits": [
+        "south",
+        "up"
+      ]
+    },
+    "facing=east,track=down_left": {
+      "up": "west",
+      "exits": [
+        "down",
+        "north"
+      ]
+    },
+    "facing=east,track=down_right": {
+      "up": "west",
+      "exits": [
+        "down",
+        "south"
+      ]
+    },
+    "facing=east,track=from_floor": {
+      "bend": {
+        "y": 90
+      },
+      "ends": [
+        {
+          "exit": "west",
+          "up": "up"
+        },
+        {
+          "exit": "up",
+          "up": "west"
+        }
+      ]
+    },
+    "facing=east,track=to_ceiling": {
+      "bend": {
+        "x": 180,
+        "y": 270
+      },
+      "ends": [
+        {
+          "exit": "west",
+          "up": "down"
+        },
+        {
+          "exit": "down",
+          "up": "west"
+        }
+      ]
+    },
+    "facing=west,track=along": {
+      "up": "east",
+      "exits": [
+        "north",
+        "south"
+      ]
+    },
+    "facing=west,track=climb": {
+      "up": "east",
+      "exits": [
+        "down",
+        "up"
+      ]
+    },
+    "facing=west,track=up_left": {
+      "up": "east",
+      "exits": [
+        "south",
+        "up"
+      ]
+    },
+    "facing=west,track=up_right": {
+      "up": "east",
+      "exits": [
+        "north",
+        "up"
+      ]
+    },
+    "facing=west,track=down_left": {
+      "up": "east",
+      "exits": [
+        "down",
+        "south"
+      ]
+    },
+    "facing=west,track=down_right": {
+      "up": "east",
+      "exits": [
+        "down",
+        "north"
+      ]
+    },
+    "facing=west,track=from_floor": {
+      "bend": {
+        "y": 270
+      },
+      "ends": [
+        {
+          "exit": "east",
+          "up": "up"
+        },
+        {
+          "exit": "up",
+          "up": "east"
+        }
+      ]
+    },
+    "facing=west,track=to_ceiling": {
+      "bend": {
+        "x": 180,
+        "y": 90
+      },
+      "ends": [
+        {
+          "exit": "east",
+          "up": "down"
+        },
+        {
+          "exit": "down",
+          "up": "east"
+        }
+      ]
+    }
+  }
+}
