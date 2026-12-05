@@ -331,6 +331,8 @@ public final class FurnaceControls {
 		// In the air, or its train going over a jump: the throttle's cap would hold the whole
 		// motion, up and down and all, and the push points nowhere a flight goes
 		if (Jumps.isAloft(cart) || Jumps.inFlight(cart)) return;
+		// In a train the train's speed takes the shove and the cap, once, in ChainLinks
+		if (cart.level() instanceof ServerLevel server && ChainLinks.inTrainOnTrack(server, cart)) return;
 		// On wall and ceiling track it pushes along the track, the way it was pushing when it got
 		// on: its push points across the floor, which is no way at all up a wall.
 		Vec3 along = SurfaceRide.pushAlong(cart);
@@ -340,6 +342,17 @@ public final class FurnaceControls {
 		double cap = maxSpeedFor(cart);
 		if ((along != null ? next.length() : next.horizontalDistance()) > cap) next = next.normalize().scale(cap);
 		cart.setDeltaMovement(next);
+	}
+
+	/**
+	 * The throttle's shove a tick, along the way the cart pushes: nothing while it is switched
+	 * off, out of fuel, has no push, or is in the air.
+	 */
+	public static double thrust(MinecartFurnace cart) {
+		Settings s = of(cart);
+		boolean fuelled = cart instanceof FurnaceFuel fire && fire.minecartMania$fuel() > 0;
+		if (!s.on() || !fuelled || cart.push.lengthSqr() < 1.0E-6 || Jumps.isAloft(cart) || Jumps.inFlight(cart)) return 0.0;
+		return PUSH_PER_LEVEL * s.level();
 	}
 
 	/** Notch four is the rail's own cap; each notch below takes a quarter off. */

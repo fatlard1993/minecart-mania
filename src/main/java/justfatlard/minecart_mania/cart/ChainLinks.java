@@ -28,6 +28,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.MinecartFurnace;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -375,6 +376,7 @@ public final class ChainLinks {
 		boolean braked = false;
 		for (AbstractMinecart cart : train) braked |= Handbrake.pulled(cart);
 		if (braked) speed *= Handbrake.DRAG;
+		speed = engine(train, ways, speed);
 		for (int i = 0; i < n; i++) {
 			AbstractMinecart cart = train.get(i);
 			cart.setDeltaMovement(cart.getDeltaMovement().add(ways[i].scale(speed - cart.getDeltaMovement().dot(ways[i]))));
@@ -394,11 +396,61 @@ public final class ChainLinks {
 	}
 
 	/**
+	 * The train's furnaces driving its one speed as a furnace drives a cart on its own. On floor
+	 * rail vanilla takes a fifth off a lit furnace cart's speed every tick and adds its push, and
+	 * the throttle adds its own shove and caps the speed; worked on the furnace cart alone in a
+	 * train, that dropped and capped it while the carts around it kept their speed, and they ran
+	 * into it or it fell behind them every tick. Here the fifth comes off the train's speed once,
+	 * however many furnaces are lit, each one's push and shove is added along the train's way, for
+	 * or against it as it points, and the speed is capped at the highest throttle among them. The
+	 * furnace cart itself slows as a plain cart does, and is not capped on its own.
+	 */
+	private static double engine(List<AbstractMinecart> train, Vec3[] ways, double speed) {
+		double push = 0.0;
+		double cap = 0.0;
+		boolean lit = false;
+		boolean governed = false;
+		for (int i = 0; i < train.size(); i++) {
+			if (!(train.get(i) instanceof MinecartFurnace furnace)) continue;
+			boolean mounted = SurfaceRide.isRiding(furnace);
+			Vec3 along = mounted ? SurfaceRide.pushAlong(furnace) : null;
+			Vec3 dir = along != null ? along : furnace.push;
+			if (dir.lengthSqr() <= 1.0E-7) continue;
+			double lean = dir.normalize().dot(ways[i]);
+			// Pushing across the track there, as a floor push does up a wall: no way along it
+			if (Math.abs(lean) < 0.2) continue;
+			double sense = Math.signum(lean);
+			if (!mounted) {
+				push += sense * furnace.push.length();
+				governed = true;
+			}
+			double shove = FurnaceControls.thrust(furnace);
+			if (shove > 0.0 || !mounted) {
+				push += sense * shove;
+				cap = Math.max(cap, FurnaceControls.maxSpeedFor(furnace));
+				lit = true;
+			}
+		}
+		if (!lit) return speed;
+		if (governed) speed *= 0.8;
+		return Math.clamp(speed + push, -cap, cap);
+	}
+
+	/**
 	 * Whether this cart is braked with its train, its speed taken down as the train's in
 	 * {@link #pull}: chained to a cart that is here, and not going over a jump, where the flight
 	 * sets the train's speed and a cart is braked on its own as before.
 	 */
 	static boolean brakesWithTrain(ServerLevel level, AbstractMinecart cart) {
+		return inTrainOnTrack(level, cart);
+	}
+
+	/**
+	 * Whether this cart is worked with its train in {@link #pull}, the train's one speed taken
+	 * down by its brakes and driven by its furnaces as one cart's would be: chained to a cart that
+	 * is here, and the train not going over a jump.
+	 */
+	public static boolean inTrainOnTrack(ServerLevel level, AbstractMinecart cart) {
 		if (linksOf(cart).isEmpty()) return false;
 		// The train's flight, not the cart's: a train going over a jump is worked by pullInFlight
 		// and never reaches pull's brake, so a rider still on the track behind the jump is braked
