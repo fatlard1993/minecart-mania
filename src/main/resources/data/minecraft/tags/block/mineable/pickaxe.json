@@ -1,0 +1,16 @@
+{
+  "values": [
+    "minecart-mania-justfatlard:ceiling_rail",
+    "minecart-mania-justfatlard:ceiling_powered_rail",
+    "minecart-mania-justfatlard:ceiling_wooden_rail",
+    "minecart-mania-justfatlard:ceiling_copper_powered_rail",
+    "minecart-mania-justfatlard:ceiling_detector_rail",
+    "minecart-mania-justfatlard:ceiling_activator_rail",
+    "minecart-mania-justfatlard:wall_rail",
+    "minecart-mania-justfatlard:wall_powered_rail",
+    "minecart-mania-justfatlard:wall_wooden_rail",
+    "minecart-mania-justfatlard:wall_copper_powered_rail",
+    "minecart-mania-justfatlard:wall_detector_rail",
+    "minecart-mania-justfatlard:wall_activator_rail"
+  ]
+}
