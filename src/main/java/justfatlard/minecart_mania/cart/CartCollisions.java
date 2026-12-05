@@ -1,7 +1,10 @@
 package justfatlard.minecart_mania.cart;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.phys.AABB;
@@ -33,8 +36,13 @@ public final class CartCollisions {
 		if (speed < HURTS_FROM) return;
 
 		AABB sweep = cart.getBoundingBox().inflate(0.3, 0.25, 0.3);
+		// Nor anyone riding in its own train: chained carts run close and pass through each other
+		// at the corners, and a cart at speed struck the rider of the cart next to it, a pig
+		// riding a gold-rail train round a loop killed by the cart behind it.
+		Set<Entity> train = ChainLinks.linksOf(cart).isEmpty() ? Set.of() : new HashSet<>(ChainLinks.trainOf(level, cart));
 		List<LivingEntity> struck = level.getEntitiesOfClass(LivingEntity.class, sweep,
-			e -> e.getVehicle() != cart && !e.isPassengerOfSameVehicle(cart) && e.isAlive());
+			e -> e.getVehicle() != cart && !e.isPassengerOfSameVehicle(cart) && e.isAlive()
+				&& !(e.isPassenger() && train.contains(e.getRootVehicle())));
 		if (struck.isEmpty()) return;
 
 		Vec3 heading = mounted ? before.normalize() : before.horizontal().normalize();
