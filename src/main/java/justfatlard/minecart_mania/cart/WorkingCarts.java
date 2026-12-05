@@ -187,6 +187,14 @@ public final class WorkingCarts {
 		return cart.getAttached(WORK);
 	}
 
+	/** Whether this cart lays rail ahead of its train: a dropper cart working forward with rail to lay. */
+	public static boolean laysRailAhead(AbstractMinecart cart) {
+		Work work = workOf(cart);
+		if (work == null || work.kind() != Kind.DROPPER || work.side() != Side.FRONT || !(cart instanceof MinecartChest chest)) return false;
+		int slot = firstFilled(chest);
+		return slot >= 0 && chest.getItem(slot).getItem() instanceof BlockItem item && item.getBlock() instanceof BaseRailBlock;
+	}
+
 	/** The item this cart came from, or null for a chest cart that is only a chest cart. */
 	public static Item itemOf(AbstractMinecart cart) {
 		Work work = workOf(cart);

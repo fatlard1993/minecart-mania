@@ -1,5 +1,6 @@
 package justfatlard.minecart_mania.mixin;
 
+import justfatlard.minecart_mania.cart.Jumps;
 import justfatlard.minecart_mania.rail.MountedRails;
 import justfatlard.minecart_mania.rail.Rails;
 import justfatlard.minecart_mania.rail.SwitchingRailBlock;
@@ -39,10 +40,13 @@ public abstract class RailSpeedMixin extends MinecartBehavior {
 	private void minecartMania$railSpeed(ServerLevel level, CallbackInfoReturnable<Double> cir) {
 		BlockPos pos = minecart.getCurrentBlockPosOrRailBelow();
 		BlockState state = level.getBlockState(pos);
-		if (!Rails.isRail(state) && !MountedRails.isMounted(state)) return;
-		double perSecond = Rails.maxSpeed(state);
-		if (minecart.isInWater()) perSecond *= 0.5;
-		cir.setReturnValue(perSecond / 20.0);
+		double cap = cir.getReturnValueD();
+		if (Rails.isRail(state) || MountedRails.isMounted(state)) {
+			double perSecond = Rails.maxSpeed(state);
+			if (minecart.isInWater()) perSecond *= 0.5;
+			cap = perSecond / 20.0;
+		}
+		cir.setReturnValue(Jumps.capFor(minecart, cap));
 	}
 
 	@Redirect(method = "calculateBoostTrackSpeed",
