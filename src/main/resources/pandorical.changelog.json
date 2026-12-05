@@ -3,6 +3,14 @@
     "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
   ],
   "versions": {
+    "1.3.0": [
+      "Detector and activator rails go on walls and ceilings and curve round corners.",
+      "Dropper and dispenser carts work on wall and ceiling track: rail laid forward carries the line on, and a torch beside the cart hangs on the wall.",
+      "A cart going fast enough flies off the sudden end of any track, a slope's top, a level end, a climb, a wall or a ceiling, and a chained train goes over as one and lands still chained.",
+      "A slope whose top meets a ledge rolls the cart onto it instead of popping it up.",
+      "Wall and ceiling activator rails no longer light a TNT cart, whose bore would cut the track it hangs from.",
+      "Tests a boring rig end to end, and chained trains round a loop; the README gives the rig as a recipe and says how to build jumps and loops."
+    ],
     "1.2.2": [
       "A floor rail curves into the bend up a wall, laid before or after it, and shift-clicking offers the curve.",
       "A bend laid as the top corner of a small loop stays a bend.",
