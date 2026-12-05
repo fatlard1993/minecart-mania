@@ -26,10 +26,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
@@ -60,8 +60,11 @@ public final class MountedRails {
 		kind("powered_rail", Blocks.POWERED_RAIL, true, SoundType.METAL, 0.7F);
 		kind("wooden_rail", Rails.WOODEN_RAIL, false, SoundType.WOOD, 0.5F);
 		kind("copper_powered_rail", Rails.COPPER_POWERED_RAIL, true, SoundType.COPPER, 0.7F);
+		kind("detector_rail", Blocks.DETECTOR_RAIL, true, SoundType.METAL, 0.7F);
+		kind("activator_rail", Blocks.ACTIVATOR_RAIL, true, SoundType.METAL, 0.7F);
 	}
 
+	/** {@code powered}: whether the floor rail lights up, by redstone or, for the detector, by a cart. */
 	private static void kind(String name, Block floor, boolean powered, SoundType sound, float strength) {
 		CeilingRailBlock ceiling = powered
 			? new CeilingRailBlock.Powered(floor, properties("ceiling_" + name, sound, strength))
@@ -190,15 +193,17 @@ public final class MountedRails {
 			if (curved == null) {
 				for (RailShape shape : rail.getShapeProperty().getPossibleValues()) out.add(state.setValue(rail.getShapeProperty(), shape));
 			} else {
-				// A powered rail lies straight as itself and curves as its curved form
+				// A rail that only lies straight (powered, detector, activator) lies straight as
+				// itself and curves as its curved form
+				Property<RailShape> straightShape = curved.straight().getShapeProperty();
 				boolean powered = state.getValue(CurvedPoweredRailBlock.POWERED);
 				boolean wet = state.getValue(BaseRailBlock.WATERLOGGED);
-				for (RailShape shape : PoweredRailBlock.SHAPE.getPossibleValues()) {
-					out.add(straight.defaultBlockState().setValue(PoweredRailBlock.SHAPE, shape)
-						.setValue(PoweredRailBlock.POWERED, powered).setValue(BaseRailBlock.WATERLOGGED, wet));
+				for (RailShape shape : straightShape.getPossibleValues()) {
+					out.add(straight.defaultBlockState().setValue(straightShape, shape)
+						.setValue(CurvedPoweredRailBlock.POWERED, powered).setValue(BaseRailBlock.WATERLOGGED, wet));
 				}
 				for (RailShape shape : CurvedPoweredRailBlock.SHAPE.getPossibleValues()) {
-					if (!PoweredRailBlock.SHAPE.getPossibleValues().contains(shape)) {
+					if (!straightShape.getPossibleValues().contains(shape)) {
 						out.add(curved.defaultBlockState().setValue(CurvedPoweredRailBlock.SHAPE, shape)
 							.setValue(CurvedPoweredRailBlock.POWERED, powered).setValue(BaseRailBlock.WATERLOGGED, wet));
 					}

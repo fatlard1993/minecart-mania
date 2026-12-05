@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * How power runs along powered track that is more than one block: a powered rail, its curved
  * form, and its wall and ceiling rails are one line of track to redstone, so power runs from
- * the floor up the wall and over the ceiling as it runs along the floor.
+ * the floor up the wall and over the ceiling as it runs along the floor. An activator rail's
+ * forms are one line the same way.
  *
  * <p>A rail is powered by redstone on it, or on a rail of its kind joined to it along the line
  * within {@link #REACH} rails, the reach vanilla gives a powered rail. Only redstone counts,
@@ -24,13 +25,14 @@ public final class RailPower {
 
 	public static final int REACH = 8;
 
-	/** The powered rail a block of powered track is a kind of, or null if it takes no power. */
+	/**
+	 * The rail taking redstone power a block of track is a kind of, or null if it takes none: a
+	 * powered or activator rail, straight, curved, or on a wall or ceiling. A detector is lit by
+	 * carts, not redstone, and is none.
+	 */
 	public static @Nullable Block kind(BlockState state) {
-		Block block = state.getBlock();
-		if (block instanceof PoweredRailBlock) return block;
-		if (block instanceof CurvedPoweredRailBlock curved) return curved.straight();
-		if (block instanceof MountedRailBlock mounted && state.hasProperty(MountedRailBlock.POWERED)) return mounted.floor();
-		return null;
+		Block rail = Rails.railOf(state);
+		return rail instanceof PoweredRailBlock ? rail : null;
 	}
 
 	/** Whether redstone reaches {@code start}: on it, or on joined track of the same kind within {@code reach} rails of it. */

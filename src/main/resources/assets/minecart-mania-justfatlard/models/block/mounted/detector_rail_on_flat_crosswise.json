@@ -1,0 +1,6 @@
+{
+  "parent": "minecart-mania-justfatlard:block/template_detector_rail_flat_crosswise",
+  "textures": {
+    "rail": "minecraft:block/detector_rail_on"
+  }
+}

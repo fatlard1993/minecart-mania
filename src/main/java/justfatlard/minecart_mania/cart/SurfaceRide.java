@@ -222,7 +222,8 @@ public final class SurfaceRide {
 		// tick, and whatever the cart's other systems did to it, less what points off the track.
 		double speed = cart.getDeltaMovement().dot(path.tangent(t));
 		speed *= cart.getBehavior().getSlowdownFactor() * (cart.isInWater() ? 0.95 : 1.0);
-		if (state.hasProperty(MountedRailBlock.POWERED)) {
+		activate(cart, level, block, state);
+		if (Rails.isPowered(state)) {
 			if (state.getValue(MountedRailBlock.POWERED)) {
 				// From a standstill a powered rail pushes uphill, which is what makes a powered climb
 				// a lift; on the level it has no way to choose, so it waits for a nudge. On a climb a
@@ -271,6 +272,7 @@ public final class SurfaceRide {
 				t = fromStart ? 0 : 1;
 				direction = nextDirection;
 				state = nextState;
+				activate(cart, level, block, state);
 			} else if (nextState != null && nextState.getBlock() instanceof BaseRailBlock) {
 				// Into the floor rail the way its own end points in, which over the top of a wall
 				// is level though the climb was going straight up
@@ -310,6 +312,17 @@ public final class SurfaceRide {
 		cart.resetFallDistance();
 		cart.applyEffectsFromBlocks();
 		RIDES.put(cart.getUUID(), new Ride(block.immutable(), t, push));
+	}
+
+	/**
+	 * A cart on an activator rail on a wall or ceiling is activated as on the floor: once a tick
+	 * on the block it starts on, and once on each it rolls onto, the way vanilla's own stepping
+	 * activates it at each block it starts a step from.
+	 */
+	private static void activate(AbstractMinecart cart, ServerLevel level, BlockPos block, BlockState state) {
+		if (Rails.isActivator(state)) {
+			cart.activateMinecart(level, block.getX(), block.getY(), block.getZ(), state.getValue(MountedRailBlock.POWERED));
+		}
 	}
 
 	/** Put the cart at {@code t} along the path, pushing what it meets, and tell watching clients the way it went. */

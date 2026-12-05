@@ -228,9 +228,10 @@ def turned(faces):
         face = dict(face)
         face["rotation"] = (face.get("rotation", 0) + 90) % 360
         return face
-    return {"up": quarter(faces["up"]), "down": quarter(faces["down"]),
-            "west": faces["north"], "east": faces["south"],
-            "north": faces["west"], "south": faces["east"]}
+    out = {"up": quarter(faces["up"]), "down": quarter(faces["down"]) if "down" in faces else None,
+           "west": faces["north"], "east": faces["south"],
+           "north": faces["west"], "south": faces["east"]}
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def box_between(p0, p1, width, y0, y1, faces, faces_along="x"):
@@ -334,8 +335,30 @@ def curve_elements(place=lambda p: p, tie_top=TIE_HEIGHT, rail_bottom=TIE_HEIGHT
     return elements
 
 
-def curved():
-    return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": curve_elements()}
+def curve_fill(fill, place=lambda p: p):
+    """What lies between the rails of a curve: the middle piece of a straight's gap fill (the
+    detector's plate, the activator's middle bar) laid across the middle of the turn, so a
+    curved detector or activator still shows what it is."""
+    middle = [box for box in fill if box[2] < 8 < box[3]]
+    if not middle:
+        return []
+    x0, x1, z0, z1 = middle[0]
+    centre = turn_centre_line()
+    total = sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(centre, centre[1:]))
+    (x, z), (dx, dz) = along(centre, total / 2)
+    nx, nz = dz, -dx
+    half = (x1 - x0) / 2
+    faces = {"up": {"uv": [x0, z0, x1, z1], "texture": "#rail"},
+             "north": {"uv": [x0, z0, x1, z0 + 1], "texture": "#rail"},
+             "south": {"uv": [x0, z1 - 1, x1, z1], "texture": "#rail"},
+             "west": {"uv": [x0, z0, x0 + 1, z1], "texture": "#rail", "rotation": 90},
+             "east": {"uv": [x1 - 1, z0, x1, z1], "texture": "#rail", "rotation": 90}}
+    return [box_between(place((x - nx * half, z - nz * half)), place((x + nx * half, z + nz * half)),
+                        z1 - z0, 0, TIE_HEIGHT, faces)]
+
+
+def curved(fill=()):
+    return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": curve_elements() + curve_fill(fill)}
 
 
 # The crossing and the junction, in boxes. Both used to borrow the straight template with a
@@ -724,11 +747,11 @@ def bend():
     return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
 
 
-def flat_crosswise():
+def flat_crosswise(fill=()):
     """The straight laid east to west. A blockstate turns about x before y, so a north-south
     straight stood against a wall always runs up it; one along the wall starts crosswise."""
     elements = []
-    for e in flat()["elements"]:
+    for e in flat(fill)["elements"]:
         crossed = dict(e)
         crossed["from"] = [e["from"][2], e["from"][1], e["from"][0]]
         crossed["to"] = [e["to"][2], e["to"][1], e["to"][0]]
@@ -737,8 +760,9 @@ def flat_crosswise():
     return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
 
 
-def curved_mirrored():
-    return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": curve_elements(place=mirrored)}
+def curved_mirrored(fill=()):
+    return {"ambientocclusion": False, "textures": {"particle": "#rail"},
+            "elements": curve_elements(place=mirrored) + curve_fill(fill, mirrored)}
 
 
 def _v(*c):
@@ -835,6 +859,8 @@ MOUNTED_KINDS = [
     ("powered_rail", "minecraft:block/powered_rail", "minecraft:block/powered_rail_on"),
     ("wooden_rail", NS + ":block/wooden_rail", None),
     ("copper_powered_rail", NS + ":block/copper_powered_rail", NS + ":block/copper_powered_rail_on"),
+    ("detector_rail", "minecraft:block/detector_rail", "minecraft:block/detector_rail_on"),
+    ("activator_rail", "minecraft:block/activator_rail", "minecraft:block/activator_rail_on"),
 ]
 MOUNTED_PARENTS = {
     "flat": "minecraft:block/rail_flat",
@@ -847,6 +873,17 @@ MOUNTED_PARENTS = {
 }
 
 
+def mounted_parents(kind):
+    """The templates a mounted kind is drawn from: a rail with something between its sleepers
+    has that filled in on every shape but the bend."""
+    if kind not in GAP_FILLS:
+        return MOUNTED_PARENTS
+    t = NS + ":block/template_" + kind
+    return {**MOUNTED_PARENTS, "flat": t + "_flat", "flat_crosswise": t + "_flat_crosswise",
+            "raised_ne": t + "_raised_ne", "raised_sw": t + "_raised_sw",
+            "corner": t + "_curved", "corner_mirrored": t + "_curved_mirrored"}
+
+
 def mounted():
     write(os.path.join(MOD, "models/block/rail_flat_crosswise.json"), flat_crosswise())
     write(os.path.join(MOD, "models/block/rail_curved_mirrored.json"), curved_mirrored())
@@ -854,7 +891,7 @@ def mounted():
     for kind, texture, lit in MOUNTED_KINDS:
         looks = [("", texture)] + ([("_on", lit)] if lit else [])
         for on, tex in looks:
-            for template, parent in MOUNTED_PARENTS.items():
+            for template, parent in mounted_parents(kind).items():
                 write(os.path.join(MOD, "models/block/mounted/" + kind + on + "_" + template + ".json"),
                       {"parent": parent, "textures": {"rail": tex}})
 
@@ -885,6 +922,9 @@ def main():
         write(os.path.join(MOD, "models/block/template_" + name + "_flat.json"), flat(fill))
         write(os.path.join(MOD, "models/block/template_" + name + "_raised_ne.json"), raised(45, fill))
         write(os.path.join(MOD, "models/block/template_" + name + "_raised_sw.json"), raised(-45, fill))
+        write(os.path.join(MOD, "models/block/template_" + name + "_flat_crosswise.json"), flat_crosswise(fill))
+        write(os.path.join(MOD, "models/block/template_" + name + "_curved.json"), curved(fill))
+        write(os.path.join(MOD, "models/block/template_" + name + "_curved_mirrored.json"), curved_mirrored(fill))
         for on in ("", "_on"):
             texture = "minecraft:block/" + name + on
             for suffix, template in (("", "_flat"), ("_raised_ne", "_raised_ne"), ("_raised_sw", "_raised_sw")):
@@ -914,18 +954,21 @@ def main():
             variants["powered=" + powered + "," + key] = value
     write(os.path.join(MOD, "blockstates/copper_powered_rail.json"), {"variants": variants})
 
-    # Curved powered rails: the powered rail round a curve, a block of its own because vanilla's
-    # powered rail has no curved states. Every shape a plain rail has, lit and unlit.
-    for name, unlit, lit in (
-            ("curved_powered_rail", "minecraft:block/powered_rail", "minecraft:block/powered_rail_on"),
-            ("curved_copper_powered_rail", NS + ":block/copper_powered_rail", NS + ":block/copper_powered_rail_on")):
+    # Curved powered, detector and activator rails: the rail round a curve, a block of its own
+    # because vanilla's has no curved states. Every shape a plain rail has, lit and unlit. The
+    # detector and activator keep their plate and bar, round the curve too.
+    plain = ("minecraft:block/rail_flat", "minecraft:block/template_rail_raised_ne",
+             "minecraft:block/template_rail_raised_sw", "minecraft:block/rail_curved")
+    filled = lambda name: tuple(NS + ":block/template_" + name + t for t in ("_flat", "_raised_ne", "_raised_sw", "_curved"))
+    for name, unlit, lit, parents in (
+            ("curved_powered_rail", "minecraft:block/powered_rail", "minecraft:block/powered_rail_on", plain),
+            ("curved_copper_powered_rail", NS + ":block/copper_powered_rail", NS + ":block/copper_powered_rail_on", plain),
+            ("curved_detector_rail", "minecraft:block/detector_rail", "minecraft:block/detector_rail_on", filled("detector_rail")),
+            ("curved_activator_rail", "minecraft:block/activator_rail", "minecraft:block/activator_rail_on", filled("activator_rail"))):
         variants = {}
         for powered, tex in (("false", unlit), ("true", lit)):
             base = name + ("_on" if powered == "true" else "")
-            for suffix, parent in (("", "minecraft:block/rail_flat"),
-                                   ("_raised_ne", "minecraft:block/template_rail_raised_ne"),
-                                   ("_raised_sw", "minecraft:block/template_rail_raised_sw"),
-                                   ("_corner", "minecraft:block/rail_curved")):
+            for suffix, parent in zip(("", "_raised_ne", "_raised_sw", "_corner"), parents):
                 write(os.path.join(MOD, "models/block", base + suffix + ".json"), {"parent": parent, "textures": {"rail": tex}})
             for key, value in rail_variants(base, True).items():
                 variants["powered=" + powered + "," + key] = value

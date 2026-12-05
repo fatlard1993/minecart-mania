@@ -2,11 +2,16 @@ package justfatlard.minecart_mania.rail;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DetectorRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -25,7 +30,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Each mounted block stands for one floor rail, which it drops and picks as, and whose speed
  * it runs at. A block whose floor rail takes power has {@link #POWERED}, reaching eight rails
- * along its own line the way a powered rail's signal does.
+ * along its own line the way a powered rail's signal does. A detector rail's has it too, lit
+ * instead by a cart on it, as {@link RailDetection} says.
  */
 public abstract class MountedRailBlock extends Block {
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
@@ -40,6 +46,11 @@ public abstract class MountedRailBlock extends Block {
 	/** The floor rail this one is laid from. */
 	public Block floor() {
 		return floor;
+	}
+
+	/** Whether this stands for a detector rail, lit by a cart on it rather than by redstone. */
+	public boolean detects() {
+		return floor instanceof DetectorRailBlock;
 	}
 
 	/** The path through this block, in its own coordinates, nought to one on each axis. */
@@ -76,7 +87,49 @@ public abstract class MountedRailBlock extends Block {
 
 	@Override
 	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-		if (!oldState.is(state.getBlock())) updatePower(state, level, pos);
+		if (oldState.is(state.getBlock())) return;
+		updatePower(state, level, pos);
+		if (detects()) RailDetection.check(level, pos, state, lyingOn(state));
+	}
+
+	@Override
+	protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+		if (detects() && state.getValue(POWERED)) RailDetection.updateAround(level, pos, this, lyingOn(state));
+	}
+
+	@Override
+	protected boolean isSignalSource(BlockState state) {
+		return detects();
+	}
+
+	@Override
+	protected int ownSignal(BlockState state, BlockGetter level, BlockPos pos) {
+		return detects() ? RailDetection.signal(state) : 0;
+	}
+
+	@Override
+	protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+		return detects() ? RailDetection.directSignal(state, direction, lyingOn(state)) : 0;
+	}
+
+	@Override
+	protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects, boolean isPrecise) {
+		if (detects() && !state.getValue(POWERED)) RailDetection.check(level, pos, state, lyingOn(state));
+	}
+
+	@Override
+	protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+		if (detects() && state.getValue(POWERED)) RailDetection.check(level, pos, state, lyingOn(state));
+	}
+
+	@Override
+	protected boolean hasAnalogOutputSignal(BlockState state) {
+		return detects();
+	}
+
+	@Override
+	protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+		return detects() ? RailDetection.analog(state, level, pos, lyingOn(state)) : 0;
 	}
 
 	@Override
@@ -85,7 +138,7 @@ public abstract class MountedRailBlock extends Block {
 	}
 
 	private void updatePower(BlockState state, Level level, BlockPos pos) {
-		if (level.isClientSide() || !state.hasProperty(POWERED)) return;
+		if (level.isClientSide() || RailPower.kind(state) == null) return;
 		boolean powered = RailPower.reaches(level, pos, RailPower.REACH);
 		if (powered != state.getValue(POWERED)) {
 			level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_ALL);
