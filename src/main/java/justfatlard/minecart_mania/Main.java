@@ -75,11 +75,13 @@ public class Main implements ModInitializer {
 				.model(MOD_ID + ":item/" + name));
 		}
 		// Powered, detector and activator rails round a curve: blocks with no item of their own,
-		// which the straight rail turns into where it curves and drops as again
+		// which the straight rail turns into where it curves and drops as again. The plain rail
+		// stands in for them because its shape is the only vanilla one with the curves; with any
+		// other the client rebuilds shape as bare numbers, which nothing reading rail shapes can read.
 		for (var curved : Rails.CURVED_BY_NAME.entrySet()) {
 			Registry.register(BuiltInRegistries.BLOCK, id(curved.getKey()), curved.getValue());
 			PandoricalApi.content().registerBlock(MOD_ID + ":" + curved.getKey(), new BlockRegistration()
-				.baseBlock(standIn(curved.getValue().straight())));
+				.baseBlock("minecraft:rail"));
 		}
 		// Rails on walls and ceilings: blocks with no item of their own, laid by the floor rail's
 		// item against a wall or a ceiling and dropping it again
