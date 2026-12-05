@@ -14,8 +14,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A rail on a wall: along it, up it, turning between the two, or bending onto it from the
- * floor and off it onto the ceiling.
+ * A rail on a wall: along it, up it, turning between the two, bending onto it from the floor
+ * and off it onto the ceiling, or round the inside corner onto the wall beside it.
  *
  * <p>{@code facing} is the side of this block the wall is on.
  *
@@ -51,6 +51,9 @@ public class WallRailBlock extends MountedRailBlock {
 		Vec3 out = wall.reverse();
 		Vec3 floorEdge = new Vec3(0.5, 0, 0.5).subtract(wall.scale(0.5));
 		Vec3 ceilingEdge = new Vec3(0.5, 1, 0.5).subtract(wall.scale(0.5));
+		// The corner of the block opposite the two walls' corner, which a turn onto the next wall curves about
+		Vec3 behindRight = CENTRE.subtract(wall.scale(0.5)).subtract(right);
+		Vec3 behindLeft = CENTRE.subtract(wall.scale(0.5)).add(right);
 		return switch (track) {
 			case ALONG -> TrackPath.line(face.subtract(right), face.add(right), out);
 			case CLIMB -> TrackPath.line(face.subtract(up), face.add(up), out);
@@ -60,6 +63,8 @@ public class WallRailBlock extends MountedRailBlock {
 			case DOWN_RIGHT -> TrackPath.line(face.add(right), face.subtract(up), out);
 			case FROM_FLOOR -> TrackPath.arc(floorEdge, face.add(up), ceilingEdge);
 			case TO_CEILING -> TrackPath.arc(face.subtract(up), ceilingEdge, floorEdge);
+			case RIGHT_CORNER -> TrackPath.arc(face.subtract(right), CENTRE.add(right).subtract(wall.scale(0.5)), behindRight);
+			case LEFT_CORNER -> TrackPath.arc(face.add(right), CENTRE.subtract(right).subtract(wall.scale(0.5)), behindLeft);
 		};
 	}
 
@@ -86,6 +91,8 @@ public class WallRailBlock extends MountedRailBlock {
 		return switch (state.getValue(TRACK)) {
 			case FROM_FLOOR -> new Direction[] {Direction.DOWN, facing};
 			case TO_CEILING -> new Direction[] {facing, Direction.UP};
+			case RIGHT_CORNER -> new Direction[] {facing, facing.getClockWise()};
+			case LEFT_CORNER -> new Direction[] {facing, facing.getCounterClockWise()};
 			default -> new Direction[] {facing};
 		};
 	}
