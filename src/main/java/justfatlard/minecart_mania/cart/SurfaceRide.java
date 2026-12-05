@@ -135,6 +135,27 @@ public final class SurfaceRide {
 		return middleAt(path, 0.5).subtract(0, HALF_HEIGHT, 0);
 	}
 
+	/**
+	 * The cart vanilla is moving along floor rail this tick, and how much of the tick's travel it
+	 * had left after its last step. A cart that rolls off a floor rail onto mounted track is
+	 * taken on partway through vanilla's own move, and spends only what that move left it: given
+	 * its whole speed again, a cart going into a bend went a good part of the tick twice and leapt
+	 * ahead of the cart chained behind it.
+	 */
+	private static @Nullable AbstractMinecart stepping;
+	private static double steppingLeft;
+
+	/** Vanilla has just moved a cart a step along floor rail, with this much of the tick's travel left. */
+	public static void stepped(AbstractMinecart cart, double left) {
+		stepping = cart;
+		steppingLeft = left;
+	}
+
+	/** Vanilla's move along floor rail is over, or starting afresh. */
+	public static void doneStepping() {
+		stepping = null;
+	}
+
 	/** Drive a cart already on mounted track for this tick; false if it is not on any. */
 	public static boolean continueRide(AbstractMinecart cart, ServerLevel level) {
 		Ride ride = RIDES.get(cart.getUUID());
@@ -143,7 +164,7 @@ public final class SurfaceRide {
 			RIDES.remove(cart.getUUID());
 			return false;
 		}
-		drive(cart, level, ride);
+		drive(cart, level, ride, Double.POSITIVE_INFINITY);
 		return true;
 	}
 
@@ -153,7 +174,7 @@ public final class SurfaceRide {
 		Ride ride = locate(cart, level);
 		if (ride == null) ride = overTheEdge(cart, level);
 		if (ride == null) return false;
-		drive(cart, level, ride);
+		drive(cart, level, ride, stepping == cart ? Math.max(0.0, steppingLeft) : Double.POSITIVE_INFINITY);
 		return true;
 	}
 
@@ -193,6 +214,7 @@ public final class SurfaceRide {
 
 	public static void clear() {
 		RIDES.clear();
+		stepping = null;
 	}
 
 	/** The mounted track the cart is on, found from where it stands: the block it is in, or the one its middle is in. */
@@ -233,7 +255,8 @@ public final class SurfaceRide {
 		return Math.max(path.from().distanceTo(path.centre()) - STANDOFF, 1.0E-3) * Math.PI / 2;
 	}
 
-	private static void drive(AbstractMinecart cart, ServerLevel level, Ride ride) {
+	/** Drive the cart along the track at its speed, travelling no further than {@code most} this tick. */
+	private static void drive(AbstractMinecart cart, ServerLevel level, Ride ride, double most) {
 		BlockPos block = ride.block();
 		double t = ride.t();
 		BlockState state = level.getBlockState(block);
@@ -266,7 +289,7 @@ public final class SurfaceRide {
 
 		NewMinecartBehavior behavior = cart.getBehavior() instanceof NewMinecartBehavior n ? n : null;
 		Vec3 start = cart.position();
-		double left = Math.abs(speed);
+		double left = Math.min(Math.abs(speed), most);
 		int direction = speed >= 0 ? 1 : -1;
 		Vec3 handOff = null;
 		// The floor rail it is handed onto, from the end it comes in at to its far end
