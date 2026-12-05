@@ -377,18 +377,44 @@ public final class ChainLinks {
 		for (int i = 0; i < (ring ? n : n - 1); i++) {
 			AbstractMinecart cart = train.get(i);
 			AbstractMinecart partner = train.get((i + 1) % n);
-			Vec3 gap = partner.position().subtract(cart.position());
-			double d = gap.length();
-			if (d > 1.0E-4) {
-				Vec3 dir = gap.scale(1.0 / d);
-				double error = Math.abs(d - REST) <= GIVE ? 0.0 : d - REST;
-				double fix = Math.clamp(error * RESTORE, -FIX_MOST, FIX_MOST);
-				cart.setDeltaMovement(cart.getDeltaMovement().add(alongTrack(cart, dir).scale(fix / 2.0)));
-				partner.setDeltaMovement(partner.getDeltaMovement().subtract(alongTrack(partner, dir).scale(fix / 2.0)));
-			}
+			double d = partner.position().distanceTo(cart.position());
+			Vec3 dir = linkWay(train, i, (i + 1) % n, ring);
+			double error = Math.abs(d - REST) <= GIVE ? 0.0 : d - REST;
+			double fix = Math.clamp(error * RESTORE, -FIX_MOST, FIX_MOST);
+			cart.setDeltaMovement(cart.getDeltaMovement().add(alongTrack(cart, dir).scale(fix / 2.0)));
+			partner.setDeltaMovement(partner.getDeltaMovement().subtract(alongTrack(partner, dir).scale(fix / 2.0)));
 			if (cart.getId() < partner.getId()) ChainVisual.update(cart, partner, d);
 			else ChainVisual.update(partner, cart, d);
 		}
+	}
+
+	/**
+	 * Which way the chain runs from cart {@code i} to cart {@code j}, the next along the train:
+	 * the line between them. Two carts on the very same spot have no line between them, and with
+	 * none to push along they used to stay together for good, so then it is the way the train
+	 * runs there: on from the cart before {@code i}, or toward the cart after {@code j}, or for a
+	 * pair alone, along the track under them.
+	 */
+	private static Vec3 linkWay(List<AbstractMinecart> train, int i, int j, boolean ring) {
+		AbstractMinecart cart = train.get(i);
+		AbstractMinecart partner = train.get(j);
+		Vec3 gap = partner.position().subtract(cart.position());
+		if (gap.lengthSqr() > 1.0E-8) return gap.normalize();
+		int n = train.size();
+		int before = i > 0 ? i - 1 : ring ? n - 1 : -1;
+		if (before >= 0 && before != j) {
+			Vec3 on = cart.position().subtract(train.get(before).position());
+			if (on.lengthSqr() > 1.0E-8) return on.normalize();
+		}
+		int after = j + 1 < n ? j + 1 : ring ? 0 : -1;
+		if (after >= 0 && after != i) {
+			Vec3 toward = train.get(after).position().subtract(partner.position());
+			if (toward.lengthSqr() > 1.0E-8) return toward.normalize();
+		}
+		Vec3 track = SurfaceRide.tangentOf(partner);
+		if (track != null) return track;
+		Vec3 moving = partner.getDeltaMovement();
+		return moving.lengthSqr() > 1.0E-8 ? moving.normalize() : new Vec3(0, 0, 1);
 	}
 
 	/**
@@ -426,10 +452,9 @@ public final class ChainLinks {
 			int j = (i + 1) % n;
 			AbstractMinecart cart = train.get(i);
 			AbstractMinecart partner = train.get(j);
-			Vec3 gap = partner.position().subtract(cart.position());
-			double d = gap.length();
-			if (onTrack[i] && onTrack[j] && d > 1.0E-4) {
-				Vec3 dir = gap.scale(1.0 / d);
+			double d = partner.position().distanceTo(cart.position());
+			if (onTrack[i] && onTrack[j]) {
+				Vec3 dir = linkWay(train, i, j, ring);
 				double error = Math.abs(d - REST) <= GIVE ? 0.0 : d - REST;
 				double fix = Math.clamp(error * RESTORE, -FIX_MOST, FIX_MOST);
 				cart.setDeltaMovement(cart.getDeltaMovement().add(alongTrack(cart, dir).scale(fix / 2.0)));
