@@ -13,6 +13,7 @@
 			"justfatlard.minecart_mania.gametest.MountedTrackRides",
 			"justfatlard.minecart_mania.gametest.MountedTrackCorners",
 			"justfatlard.minecart_mania.gametest.MountedTrackTurns",
+			"justfatlard.minecart_mania.gametest.BendPace",
 			"justfatlard.minecart_mania.gametest.ChainedTrainRides",
 			"justfatlard.minecart_mania.gametest.ChainedLoops",
 			"justfatlard.minecart_mania.gametest.PoweredCurves",
