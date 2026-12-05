@@ -731,7 +731,20 @@ def bend_facets():
     return facets, at
 
 
-def bend_eased(end, mirror):
+def carried(p):
+    """A point of the bend carried onto the turn round an inside corner, as corner_bend carries it."""
+    x, y, z = p
+    return (16 - z, x, y)
+
+
+def carried_way(v):
+    x, y, z = v
+    return (-z, x, y)
+
+
+def bend_eased(end, mirror, carry=False):
+    """The bend eased at one end; {@code carry} lays it on the turn round an inside corner
+    instead, which is the bend carried by a mirror, so there the hands trade places."""
     facets, total = bend_facets()
     flip_x = (end == 1) != mirror
 
@@ -766,7 +779,10 @@ def bend_eased(end, mirror):
                     across = tuple(c * width for c in across)
             else:
                 across = (0, ty * width, tz * width)
-            out.append(oriented_box(q0, q1, (0, ny, nz), across, h1 - h0, faces, along_z))
+            normal = (0, ny, nz)
+            if carry:
+                q0, q1, normal, across = carried(q0), carried(q1), carried_way(normal), carried_way(across)
+            out.append(oriented_box(q0, q1, normal, across, h1 - h0, faces, along_z))
         return out
 
     elements = []
@@ -800,7 +816,8 @@ def diagonals(directory, name, texture):
     """Four chords under <name>_diagonal_<curve>, eight run ends under
     <name>_diagonal_<curve>_<face> and two easings under <name>_diagonal_end_<hand>, all
     pointing at <texture>; the two easings laid on a slope under <name>_diagonal_<rise|fall>_<hand>,
-    and on the bend from floor to wall under <name>_diagonal_bend_<end>_<hand>."""
+    on the bend from floor to wall under <name>_diagonal_bend_<end>_<hand>, and on the turn round
+    an inside corner under <name>_diagonal_corner_bend_<end>_<hand>."""
     for curve, (cx, cz, angle) in DIAGONALS.items():
         model = diagonal(cx, cz, angle)
         model["textures"]["rail"] = texture
@@ -821,6 +838,9 @@ def diagonals(directory, name, texture):
             model = bend_eased(end, mirror)
             model["textures"]["rail"] = texture
             write(os.path.join(directory, "models/block", name + "_diagonal_bend_" + str(end) + "_" + hand + ".json"), model)
+            model = bend_eased(end, not mirror, carry=True)
+            model["textures"]["rail"] = texture
+            write(os.path.join(directory, "models/block", name + "_diagonal_corner_bend_" + str(end) + "_" + hand + ".json"), model)
 
 
 def write(path, data):
@@ -1113,15 +1133,16 @@ def _direction(v):
 def lie(ends, side, bent, turn):
     """How a mounted state lies, for Pandorical's rail diagonals: the face its sleepers sit on
     and the two ways its track leaves the block, the one going up the incline marked on a
-    slope; for the bend, its turn and, in its own order, where each end leaves and which way is
-    up there. Nothing for the turn round an inside corner."""
-    if bent == "corner":
-        return None
+    slope; for a bend, its turn, its piece, and, in its own order, where each end leaves and
+    which way is up there."""
     if bent:
         x, y = turn.get("x", 0) // 90, turn.get("y", 0) // 90
-        return {"bend": dict(turn), "ends": [
-            {"exit": _direction(_turn(_v(0, 0, 1), x, y)), "up": _direction(_turn(_v(0, 1, 0), x, y))},
-            {"exit": _direction(_turn(_v(0, 1, 0), x, y)), "up": _direction(_turn(_v(0, 0, 1), x, y))}]}
+        # The bend's ends, and the inside corner's, which are the bend's carried onto it
+        ends = [(_v(0, 0, 1), _v(0, 1, 0)), (_v(0, 1, 0), _v(0, 0, 1))]
+        if bent == "corner":
+            ends = [(_v(*carried_way(e)), _v(*carried_way(u))) for e, u in ends]
+        return {"bend": dict(turn), "piece": "corner_bend" if bent == "corner" else "bend", "ends": [
+            {"exit": _direction(_turn(e, x, y)), "up": _direction(_turn(u, x, y))} for e, u in ends]}
     up = _scale(side, 1 / max(abs(c) for c in side))
     in_plane = lambda e: _add(e, _scale(up, -_dot(e, up)))
     out = {"up": _direction(up), "exits": [_direction(in_plane(e)) for e in sorted(ends)]}
