@@ -356,20 +356,34 @@ public final class SurfaceRide {
 
 		if (handOff != null) {
 			// Onto a floor rail, moving along it, a hair inside its block so vanilla finds it there,
-			// and on along it by what is left of the tick's travel, up to the rail's far end. Put
-			// at the rail's near end whatever was left, a cart lost up to a tick's travel coming
+			// and on along the floor track by what is left of the tick's travel. Put at the rail's
+			// near end whatever was left, a cart lost up to a tick's travel coming
 			// off a wall, and two chained carts handed off on the same tick landed on the very same
 			// spot, where the chain had no line to push them apart along.
 			Vec3 at = path.at(t).add(0, 0.1, 0).add(handOff.scale(1.0E-3));
+			double rest = 0.0;
 			if (floorFrom != null && floorTo != null) {
 				Vec3 run = floorTo.subtract(floorFrom);
 				double room = run.length() - 1.0E-3;
-				if (room > 1.0E-3) at = floorFrom.add(run.scale(Math.clamp(left, 1.0E-3, room) / run.length())).add(0, 0.1, 0);
+				if (room > 1.0E-3) {
+					double along = Math.clamp(left, 1.0E-3, room);
+					at = floorFrom.add(run.scale(along / run.length())).add(0, 0.1, 0);
+					rest = left - along;
+				}
 			}
 			cart.noPhysics = true;
 			cart.move(MoverType.SELF, at.subtract(cart.position()));
 			cart.noPhysics = false;
 			cart.setDeltaMovement(handOff.scale(Math.abs(speed)));
+			// Past the first rail, on along the floor track by vanilla's own stepping, rail by rail:
+			// a fast cart has more than a block of the tick left, and stopped at the first rail's end
+			// it still fell behind the cart chained behind it
+			for (int i = 0; behavior != null && rest > 1.0E-5 && i < 4; i++) {
+				BlockPos railAt = cart.getCurrentBlockPosOrRailBelow();
+				BlockState railState = level.getBlockState(railAt);
+				if (!(railState.getBlock() instanceof BaseRailBlock rail)) break;
+				rest = behavior.stepAlongTrack(railAt, railState.getValue(rail.getShapeProperty()), rest);
+			}
 			if (cart instanceof MinecartFurnace furnace && push != 0) {
 				// Off onto the floor pushing the way it was pushing along the track, which after a
 				// climb and a ceiling may be nothing like the way it was pushing when it got on
