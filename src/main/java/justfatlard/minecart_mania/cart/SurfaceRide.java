@@ -219,6 +219,19 @@ public final class SurfaceRide {
 		return path.at(t).add(path.up(t).scale(STANDOFF));
 	}
 
+	/**
+	 * How far the cart's middle goes from one end of the path to the other, which is what its
+	 * speed is spent on. On a straight that is the track's own length. On a bend, the cart rides
+	 * on the inside of the arc, its middle STANDOFF nearer the centre than the track, so it goes
+	 * a shorter way round: spending its speed on the track's longer arc, a cart in a bend fell
+	 * behind the carts on the straights by most of a block, and a chained train coming fast
+	 * into a loop ran the cart behind half into it before the chain could push them apart.
+	 */
+	private static double travel(TrackPath path) {
+		if (path.centre() == null) return path.length();
+		return Math.max(path.from().distanceTo(path.centre()) - STANDOFF, 1.0E-3) * Math.PI / 2;
+	}
+
 	private static void drive(AbstractMinecart cart, ServerLevel level, Ride ride) {
 		BlockPos block = ride.block();
 		double t = ride.t();
@@ -257,7 +270,7 @@ public final class SurfaceRide {
 		Vec3 handOff = null;
 		Vec3 away = null;
 		while (left > 1.0E-7) {
-			double length = path.length();
+			double length = travel(path);
 			double reach = direction > 0 ? (1 - t) * length : t * length;
 			if (left < reach) {
 				t += direction * left / length;
