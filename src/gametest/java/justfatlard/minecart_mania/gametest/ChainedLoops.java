@@ -83,6 +83,8 @@ public final class ChainedLoops implements FabricClientGameTest {
 			String[] out = new String[3];
 			double[] shortest = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY};
 			double[] longest = new double[3];
+			// Where the slow train's carts last were, from the loop's foot, and how they were going
+			String[] slowLast = {""};
 			for (int i = 0; i < 3; i++) ceilinged[i] = new boolean[trains[i].length];
 			for (int tick = 0; tick < 300; tick++) {
 				session.waitTicks(1);
@@ -100,6 +102,14 @@ public final class ChainedLoops implements FabricClientGameTest {
 					return all;
 				});
 				Vec3[][] at = seen[0];
+				if (out[2] == null) {
+					StringBuilder where = new StringBuilder();
+					for (int k = 0; k < at[2].length; k++) {
+						if (at[2][k] == null) where.append(" cart ").append(k + 1).append(" gone;");
+						else where.append(String.format(" cart %d at %s going %s;", k + 1, at[2][k].subtract(Vec3.atLowerCornerOf(slow)), seen[1][2][k]));
+					}
+					slowLast[0] = where.toString();
+				}
 				for (int i = 0; i < 3; i++) {
 					// Spacing is watched until the train is out of the loop, or for the slow one back out of it
 					if (out[i] != null) continue;
@@ -145,7 +155,7 @@ public final class ChainedLoops implements FabricClientGameTest {
 			for (int k = 0; k < trains[2].length; k++) {
 				if (ceilinged[2][k]) failures.add("a chained train run slowly at a loop got cart " + (k + 1) + " onto the ceiling");
 			}
-			if (out[2] == null) failures.add("a chained train run slowly at a loop never rolled back out along the way in as a train");
+			if (out[2] == null) failures.add("a chained train run slowly at a loop never rolled back out along the way in as a train; at the end" + slowLast[0]);
 			else if (!out[2].isEmpty()) failures.add("a chained train rolled back off a loop: " + out[2]);
 			if (shortest[2] < 1.0) failures.add("a chained train rolling back off a loop piled up: two carts came within " + shortest[2]);
 			failures.addAll(ask(session, server -> {
