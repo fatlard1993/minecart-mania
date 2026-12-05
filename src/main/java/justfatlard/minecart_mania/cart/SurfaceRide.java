@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import justfatlard.minecart_mania.rail.CurvedPoweredRailBlock;
 import justfatlard.minecart_mania.rail.MountedRailBlock;
 import justfatlard.minecart_mania.rail.MountedRails;
 import justfatlard.minecart_mania.rail.Rails;
@@ -17,7 +18,9 @@ import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.minecart.MinecartFurnace;
 import net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior;
 import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
@@ -382,6 +385,12 @@ public final class SurfaceRide {
 				BlockPos railAt = cart.getCurrentBlockPosOrRailBelow();
 				BlockState railState = level.getBlockState(railAt);
 				if (!(railState.getBlock() instanceof BaseRailBlock rail)) break;
+				// An unpowered powered rail is a stop, and vanilla brakes on it ahead of the step:
+				// stepped over here, a cart would run through it unbraked, so it waits on it for the
+				// next tick. A lit one is stepped on through, losing at most one boost, since a loop's
+				// way out is lit and holding a cart at it put the cart behind on its heels.
+				if ((rail instanceof PoweredRailBlock || rail instanceof CurvedPoweredRailBlock)
+					&& !railState.getValue(BlockStateProperties.POWERED)) break;
 				rest = behavior.stepAlongTrack(railAt, railState.getValue(rail.getShapeProperty()), rest);
 			}
 			if (cart instanceof MinecartFurnace furnace && push != 0) {
