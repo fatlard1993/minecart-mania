@@ -67,6 +67,7 @@ public final class SurfaceRide {
 	private static final double BOOST = 0.06;
 	/** Below this a braking powered rail holds a cart still, enough to hold it against gravity on a climb. */
 	private static final double HOLD = 0.06;
+	private static final Vec3 UP = new Vec3(0, 1, 0);
 
 	public static boolean isRiding(AbstractMinecart cart) {
 		return RIDES.containsKey(cart.getUUID());
@@ -321,6 +322,9 @@ public final class SurfaceRide {
 				// climb and a ceiling may be nothing like the way it was pushing when it got on
 				furnace.push = handOff.scale(push * direction);
 			}
+			// Level along the floor rail before the step is recorded, so clients turn it over the
+			// edge rather than swinging it round from the way it faced on the wall
+			face(cart, handOff, UP);
 			RIDES.remove(cart.getUUID());
 			PandoricalApi.entityOrientations().clear(cart);
 			if (behavior != null) addStep(behavior, cart, start);
@@ -329,7 +333,7 @@ public final class SurfaceRide {
 
 		step(cart, behavior, path, t, start);
 		cart.setDeltaMovement(path.tangent(t).scale(direction * Math.abs(speed)));
-		face(cart, path.tangent(t).scale(direction));
+		face(cart, path.tangent(t).scale(direction), path.up(t));
 		PandoricalApi.entityOrientations().orient(cart, orientation(cart, path.tangent(t).scale(direction), path.up(t)));
 		cart.resetFallDistance();
 		cart.applyEffectsFromBlocks();
@@ -379,10 +383,15 @@ public final class SurfaceRide {
 		return new Matrix3f(length, top, side).getNormalizedRotation(new Quaternionf());
 	}
 
-	/** Yaw and pitch along the way it is going, for clients that draw a cart only by those two. */
-	private static void face(AbstractMinecart cart, Vec3 heading) {
-		if (heading.horizontalDistanceSqr() > 1.0E-4) {
-			cart.setYRot((float) (180.0 - Math.toDegrees(Math.atan2(heading.z, heading.x))) + (cart.isFlipped() ? 180F : 0F));
+	/**
+	 * Yaw and pitch along the way it is going, for clients that draw a cart only by those two.
+	 * Straight up or down a wall the heading has no compass direction, so the yaw is the one the
+	 * cart's top tips it toward: into the wall going up, away from it going down.
+	 */
+	private static void face(AbstractMinecart cart, Vec3 heading, Vec3 up) {
+		Vec3 compass = heading.horizontalDistanceSqr() > 1.0E-4 ? heading : up.scale(-Math.signum(heading.y));
+		if (compass.horizontalDistanceSqr() > 1.0E-4) {
+			cart.setYRot((float) (180.0 - Math.toDegrees(Math.atan2(compass.z, compass.x))) + (cart.isFlipped() ? 180F : 0F));
 		}
 		cart.setXRot((float) Math.toDegrees(Math.asin(Math.clamp(heading.y, -1, 1))) * (cart.isFlipped() ? -1F : 1F));
 	}
