@@ -268,6 +268,9 @@ public final class SurfaceRide {
 		double left = Math.abs(speed);
 		int direction = speed >= 0 ? 1 : -1;
 		Vec3 handOff = null;
+		// The floor rail it is handed onto, from the end it comes in at to its far end
+		Vec3 floorFrom = null;
+		Vec3 floorTo = null;
 		Vec3 away = null;
 		while (left > 1.0E-7) {
 			double length = travel(path);
@@ -298,8 +301,12 @@ public final class SurfaceRide {
 			} else if (nextState != null && nextState.getBlock() instanceof BaseRailBlock) {
 				// Into the floor rail the way its own end points in, which over the top of a wall
 				// is level though the climb was going straight up
-				for (TrackPath.End theirs : MountedRails.ends(nextState, next)) {
-					if (theirs.meets(end)) handOff = theirs.out().reverse();
+				List<TrackPath.End> floorEnds = MountedRails.ends(nextState, next);
+				for (TrackPath.End theirs : floorEnds) {
+					if (!theirs.meets(end)) continue;
+					handOff = theirs.out().reverse();
+					floorFrom = theirs.point();
+					for (TrackPath.End other : floorEnds) if (other != theirs) floorTo = other.point();
 				}
 				break;
 			} else {
@@ -324,8 +331,17 @@ public final class SurfaceRide {
 		}
 
 		if (handOff != null) {
-			// Onto a floor rail, moving along it, a hair inside its block so vanilla finds it there
+			// Onto a floor rail, moving along it, a hair inside its block so vanilla finds it there,
+			// and on along it by what is left of the tick's travel, up to the rail's far end. Put
+			// at the rail's near end whatever was left, a cart lost up to a tick's travel coming
+			// off a wall, and two chained carts handed off on the same tick landed on the very same
+			// spot, where the chain had no line to push them apart along.
 			Vec3 at = path.at(t).add(0, 0.1, 0).add(handOff.scale(1.0E-3));
+			if (floorFrom != null && floorTo != null) {
+				Vec3 run = floorTo.subtract(floorFrom);
+				double room = run.length() - 1.0E-3;
+				if (room > 1.0E-3) at = floorFrom.add(run.scale(Math.clamp(left, 1.0E-3, room) / run.length())).add(0, 0.1, 0);
+			}
 			cart.noPhysics = true;
 			cart.move(MoverType.SELF, at.subtract(cart.position()));
 			cart.noPhysics = false;
