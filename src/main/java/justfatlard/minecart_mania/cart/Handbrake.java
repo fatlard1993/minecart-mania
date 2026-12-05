@@ -30,7 +30,7 @@ public final class Handbrake {
 	/** Pandorical's second pool slot starts on B; naming it claims that slot. */
 	private static final int KEY_B = KeybindApi.letter('B');
 	/** Speed kept per tick while braking: to a halt from a full gold line in about a second and a half. */
-	private static final double DRAG = 0.86;
+	static final double DRAG = 0.86;
 	private static final double SPARKS_ABOVE = 2.0;
 
 	private static final Set<UUID> braking = ConcurrentHashMap.newKeySet();
@@ -54,21 +54,32 @@ public final class Handbrake {
 		braking.remove(player);
 	}
 
-	/** Once a tick per cart, server side: any rider with the lever pulled slows it. */
-	public static void tick(AbstractMinecart cart) {
-		if (braking.isEmpty() || !(cart.level() instanceof ServerLevel level)) return;
-		boolean pulled = false;
+	/** Whether a rider of this cart has the lever pulled. */
+	public static boolean pulled(AbstractMinecart cart) {
+		if (braking.isEmpty()) return false;
 		for (Entity rider : cart.getPassengers()) {
-			if (rider instanceof Player player && braking.contains(player.getUUID())) pulled = true;
+			if (rider instanceof Player player && braking.contains(player.getUUID())) return true;
 		}
-		if (!pulled) return;
+		return false;
+	}
+
+	/**
+	 * Once a tick per cart, server side: any rider with the lever pulled slows it. A cart in a
+	 * chained train is braked with the train, its whole speed taken down as one cart's would be
+	 * (see {@link ChainLinks}); braked on its own, the train shared out what it lost, and a train
+	 * of four stopped a quarter as hard as a cart.
+	 */
+	public static void tick(AbstractMinecart cart) {
+		if (!(cart.level() instanceof ServerLevel level) || !pulled(cart)) return;
 
 		// On wall and ceiling track the motion is all along the track, up and down included; on the
 		// floor the up and down is vanilla's slope and falling, which the brake leaves alone.
 		Vec3 motion = cart.getDeltaMovement();
 		boolean mounted = SurfaceRide.isRiding(cart);
 		double speed = (mounted ? motion.length() : motion.horizontalDistance()) * 20.0;
-		cart.setDeltaMovement(mounted ? motion.scale(DRAG) : new Vec3(motion.x * DRAG, motion.y, motion.z * DRAG));
+		if (!ChainLinks.brakesWithTrain(level, cart)) {
+			cart.setDeltaMovement(mounted ? motion.scale(DRAG) : new Vec3(motion.x * DRAG, motion.y, motion.z * DRAG));
+		}
 		if (speed < SPARKS_ABOVE) return;
 
 		Vec3 pos = cart.position();

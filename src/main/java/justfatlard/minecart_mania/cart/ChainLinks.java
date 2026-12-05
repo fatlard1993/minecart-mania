@@ -370,6 +370,11 @@ public final class ChainLinks {
 			sum += cart.getDeltaMovement().dot(ways[i]);
 		}
 		double speed = sum / n;
+		// A lever pulled anywhere in the train brakes the whole train as hard as it brakes a cart,
+		// and two pulled brake it no harder than one, as one cart is braked by one brake
+		boolean braked = false;
+		for (AbstractMinecart cart : train) braked |= Handbrake.pulled(cart);
+		if (braked) speed *= Handbrake.DRAG;
 		for (int i = 0; i < n; i++) {
 			AbstractMinecart cart = train.get(i);
 			cart.setDeltaMovement(cart.getDeltaMovement().add(ways[i].scale(speed - cart.getDeltaMovement().dot(ways[i]))));
@@ -386,6 +391,16 @@ public final class ChainLinks {
 			if (cart.getId() < partner.getId()) ChainVisual.update(cart, partner, d);
 			else ChainVisual.update(partner, cart, d);
 		}
+	}
+
+	/**
+	 * Whether this cart is braked with its train, its speed taken down as the train's in
+	 * {@link #pull}: chained to a cart that is here, and not going over a jump, where the flight
+	 * sets the train's speed and a cart is braked on its own as before.
+	 */
+	static boolean brakesWithTrain(ServerLevel level, AbstractMinecart cart) {
+		if (linksOf(cart).isEmpty() || Jumps.inFlight(cart)) return false;
+		return train(level, cart).size() > 1;
 	}
 
 	/**
