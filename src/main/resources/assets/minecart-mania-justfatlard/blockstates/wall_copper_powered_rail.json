@@ -72,6 +72,20 @@
       "x": 180,
       "y": 180
     },
+    "facing=north,track=left_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend",
+      "y": 270
+    },
+    "facing=north,track=left_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend",
+      "y": 270
+    },
+    "facing=north,track=right_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend"
+    },
+    "facing=north,track=right_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend"
+    },
     "facing=south,track=along,powered=false": {
       "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_flat_crosswise",
       "x": 90
@@ -139,6 +153,22 @@
     "facing=south,track=to_ceiling,powered=true": {
       "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_bend",
       "x": 180
+    },
+    "facing=south,track=left_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend",
+      "y": 90
+    },
+    "facing=south,track=left_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend",
+      "y": 90
+    },
+    "facing=south,track=right_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend",
+      "y": 180
+    },
+    "facing=south,track=right_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend",
+      "y": 180
     },
     "facing=east,track=along,powered=false": {
       "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_flat_crosswise",
@@ -218,6 +248,20 @@
       "x": 180,
       "y": 270
     },
+    "facing=east,track=left_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend"
+    },
+    "facing=east,track=left_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend"
+    },
+    "facing=east,track=right_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend",
+      "y": 90
+    },
+    "facing=east,track=right_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend",
+      "y": 90
+    },
     "facing=west,track=along,powered=false": {
       "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_flat_crosswise",
       "x": 90,
@@ -295,6 +339,22 @@
       "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_bend",
       "x": 180,
       "y": 90
+    },
+    "facing=west,track=left_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend",
+      "y": 180
+    },
+    "facing=west,track=left_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend",
+      "y": 180
+    },
+    "facing=west,track=right_corner,powered=false": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_corner_bend",
+      "y": 270
+    },
+    "facing=west,track=right_corner,powered=true": {
+      "model": "minecart-mania-justfatlard:block/mounted/copper_powered_rail_on_corner_bend",
+      "y": 270
     }
   }
 }

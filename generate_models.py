@@ -747,6 +747,38 @@ def bend():
     return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
 
 
+def corner_bend():
+    """The turn round an inside corner from one wall to the next: the quarter pipe stood on its
+    end, from the west end of the north wall to the south end of the east wall, curving about
+    the block's south-west upright edge. Each of the bend's boxes is carried over whole: its
+    across-the-track x becomes height, its height the distance out from the north wall, and its
+    z the distance in from the east wall, so its turns about x become turns about y, the other
+    way round, since the carry is a mirror."""
+    def carry(p):
+        x, y, z = p
+        return [round(16 - z, 3), round(x, 3), round(y, 3)]
+
+    faces_to = {"up": "south", "down": "north", "north": "east", "south": "west", "east": "up", "west": "down"}
+
+    def turned_face(to, face):
+        # Carried onto an upright side its texture's two axes trade places, so it is turned a quarter
+        out = {k: v for k, v in face.items() if k != "rotation"}
+        turn = (face.get("rotation", 0) + (90 if to not in ("up", "down") else 0)) % 360
+        if turn:
+            out["rotation"] = turn
+        return out
+    elements = []
+    for e in bend()["elements"]:
+        a, b = carry(e["from"]), carry(e["to"])
+        moved = {"from": [min(a[i], b[i]) for i in range(3)], "to": [max(a[i], b[i]) for i in range(3)],
+                 "faces": {faces_to[side]: turned_face(faces_to[side], face) for side, face in e["faces"].items()}}
+        if "rotation" in e:
+            r = e["rotation"]
+            moved["rotation"] = {"origin": carry(r["origin"]), "axis": "y", "angle": -r["angle"], "rescale": False}
+        elements.append(moved)
+    return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
+
+
 def flat_crosswise(fill=()):
     """The straight laid east to west. A blockstate turns about x before y, so a north-south
     straight stood against a wall always runs up it; one along the wall starts crosswise."""
@@ -797,6 +829,7 @@ MOUNTED_TEMPLATES = [
     ("corner_mirrored", {_v(0, -0.5, 0.5), _v(-0.5, -0.5, 0)}, _v(0, 1, 0)),
 ]
 BEND_TEMPLATE = ("bend", {_v(0, -0.5, 0.5), _v(0, 0.5, -0.5)}, _v(0, 0.5, 0.5))
+CORNER_BEND_TEMPLATE = ("corner_bend", {_v(-0.5, 0, -0.5), _v(0.5, 0, 0.5)}, _v(-0.5, 0, 0.5))
 
 DIRS = {"north": _v(0, 0, -1), "south": _v(0, 0, 1), "east": _v(1, 0, 0), "west": _v(-1, 0, 0)}
 RAIL_EXITS = {  # vanilla's AbstractMinecart.exits, the rising end marked with a 1 in y
@@ -834,12 +867,17 @@ def wall_shape(facing, track):
         return {_add(face, a), _add(face, b)}, out, False
     if track == "from_floor":
         return {floor_edge, _add(face, u)}, ceiling_edge, True
-    return {_add(face, neg(u)), ceiling_edge}, floor_edge, True
+    if track == "to_ceiling":
+        return {_add(face, neg(u)), ceiling_edge}, floor_edge, True
+    # Round the inside corner onto the wall to the right or left, about the edge behind
+    side = r if track == "right_corner" else neg(r)
+    return {_add(face, neg(side)), _add(side, neg(face))}, _add(neg(face), neg(side)), "corner"
 
 
 def placed(ends, side, bent):
     """The template and turn that draw a shape with these ends, sleepers toward {@code side}."""
-    for name, t_ends, t_side in ([BEND_TEMPLATE] if bent else MOUNTED_TEMPLATES):
+    templates = [CORNER_BEND_TEMPLATE] if bent == "corner" else [BEND_TEMPLATE] if bent else MOUNTED_TEMPLATES
+    for name, t_ends, t_side in templates:
         for x in range(4):
             for y in range(4):
                 if {_turn(e, x, y) for e in t_ends} == ends and _turn(t_side, x, y) == side:
@@ -852,7 +890,8 @@ def placed(ends, side, bent):
     raise ValueError("no turn of any template draws %s facing %s" % (sorted(ends), side))
 
 
-WALL_TRACKS = ["along", "climb", "up_left", "up_right", "down_left", "down_right", "from_floor", "to_ceiling"]
+WALL_TRACKS = ["along", "climb", "up_left", "up_right", "down_left", "down_right", "from_floor", "to_ceiling",
+               "left_corner", "right_corner"]
 # Each mounted kind: (block name suffix, its texture when unpowered, when powered or None)
 MOUNTED_KINDS = [
     ("rail", "minecraft:block/rail", None),
@@ -870,6 +909,7 @@ MOUNTED_PARENTS = {
     "corner": "minecraft:block/rail_curved",
     "corner_mirrored": NS + ":block/rail_curved_mirrored",
     "bend": NS + ":block/rail_bend",
+    "corner_bend": NS + ":block/rail_corner_bend",
 }
 
 
@@ -888,6 +928,7 @@ def mounted():
     write(os.path.join(MOD, "models/block/rail_flat_crosswise.json"), flat_crosswise())
     write(os.path.join(MOD, "models/block/rail_curved_mirrored.json"), curved_mirrored())
     write(os.path.join(MOD, "models/block/rail_bend.json"), bend())
+    write(os.path.join(MOD, "models/block/rail_corner_bend.json"), corner_bend())
     for kind, texture, lit in MOUNTED_KINDS:
         looks = [("", texture)] + ([("_on", lit)] if lit else [])
         for on, tex in looks:

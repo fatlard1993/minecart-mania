@@ -260,7 +260,7 @@ public final class MountedRails {
 			at = clicked.relative(onward);
 			preferences = lying == Direction.UP
 				? ceilingPreferences(kind, onward)
-				: wallPreferences(kind, lying, onward.getAxis() == Direction.Axis.Y);
+				: cornerFirst(level, kind, at, lying, onward, wallPreferences(kind, lying, onward.getAxis() == Direction.Axis.Y));
 		} else {
 			if (face == Direction.UP || isTrack(against) || !against.isFaceSturdy(level, clicked, face)) return InteractionResult.PASS;
 			at = clicked.relative(face);
@@ -306,7 +306,7 @@ public final class MountedRails {
 			if (flat.lengthSqr() < 1.0E-6) return null;
 			preferences = ceilingPreferences(kind, Direction.getApproximateNearest(flat));
 		} else {
-			preferences = wallPreferences(kind, lying, onward.getAxis() == Direction.Axis.Y);
+			preferences = cornerFirst(level, kind, at, lying, onward, wallPreferences(kind, lying, onward.getAxis() == Direction.Axis.Y));
 		}
 		BlockState laid = best(level, at, preferences);
 		if (ends(laid, at).stream().noneMatch(theirs -> theirs.meets(end))) return null;
@@ -354,6 +354,21 @@ public final class MountedRails {
 		out.add(base.setValue(WallRailBlock.TRACK, steep ? WallTrack.CLIMB : WallTrack.ALONG));
 		out.add(base.setValue(WallRailBlock.TRACK, steep ? WallTrack.ALONG : WallTrack.CLIMB));
 		out.addAll(shapes(base));
+		return out;
+	}
+
+	/**
+	 * Wall track carried on along a wall into a corner, a wall standing across its way: the turn
+	 * round onto that wall comes first, so the line follows the corner rather than running on
+	 * into the wall.
+	 */
+	private static List<BlockState> cornerFirst(Level level, Kind kind, BlockPos at, Direction lying, Direction onward, List<BlockState> preferences) {
+		WallTrack turn = onward == lying.getClockWise() ? WallTrack.RIGHT_CORNER : onward == lying.getCounterClockWise() ? WallTrack.LEFT_CORNER : null;
+		BlockPos ahead = at.relative(onward);
+		if (turn == null || !level.hasChunkAt(ahead) || !level.getBlockState(ahead).isFaceSturdy(level, ahead, onward.getOpposite())) return preferences;
+		List<BlockState> out = new ArrayList<>(preferences.size() + 1);
+		out.add(kind.wall().defaultBlockState().setValue(WallRailBlock.FACING, lying).setValue(WallRailBlock.TRACK, turn));
+		out.addAll(preferences);
 		return out;
 	}
 
@@ -456,6 +471,8 @@ public final class MountedRails {
 			case DOWN_RIGHT -> "right to down";
 			case FROM_FLOOR -> "floor to wall";
 			case TO_CEILING -> "wall to ceiling";
+			case LEFT_CORNER -> "round the corner to the left";
+			case RIGHT_CORNER -> "round the corner to the right";
 		};
 	}
 
