@@ -3,6 +3,10 @@
     "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
   ],
   "versions": {
+    "1.3.1": [
+      "Wall track turns round an inside corner onto the next wall, in every rail kind, and carts and chained trains ride round it.",
+      "Gold and copper powered rail laid end to end carry power from one onto the other."
+    ],
     "1.3.0": [
       "Detector and activator rails go on walls and ceilings and curve round corners.",
       "Dropper and dispenser carts work on wall and ceiling track: rail laid forward carries the line on, and a torch beside the cart hangs on the wall.",
