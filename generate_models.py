@@ -628,10 +628,86 @@ for i, (curve, face) in enumerate((("ne", "n"), ("se", "e"), ("sw", "s"), ("nw",
     END_CHORDS[(curve, face)] = compose(mirrored, *([turned_cw] * i))
 
 
+# Where a diagonal meets a slope. The slope takes its half of the shared bend as a level
+# straight does, laid on its incline: each point keeps where it lies seen from above, which is
+# also what the tilt does to a slope's own sleepers and rails, so the bend meets the chord's
+# half at the face as on the level and runs on into the slope's straight. Drawn for a slope
+# taking a diagonal through its south face, at its foot (rise) or at its top (fall).
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _norm(a):
+    length = (a[0] ** 2 + a[1] ** 2 + a[2] ** 2) ** 0.5
+    return (a[0] / length, a[1] / length, a[2] / length), length
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def lifted_box(p0, p1, width, y0, y1, faces, rise, along_z):
+    """A box from p0 to p1 as box_between lays it, set on the slope: the sleepers' tops at the
+    foot face's height and climbing a pixel a pixel, and heights above them stretched by root
+    two, as the tilt with rescale stretches a slope's own boxes. {@code along_z} says the faces
+    are for a box lying along z (a rail) rather than x (a sleeper)."""
+    import math
+    s = -1 if rise else 1                       # how the sleepers' tops climb with z
+    top = (lambda z: 1 + 16 - z) if rise else (lambda z: 1 + z)
+    normal, _ = _norm((0, 1, -s))
+    off = ((y0 + y1) / 2 - TIE_HEIGHT) * 2 ** 0.5
+
+    def lift(p):
+        x, z = p
+        return (x + normal[0] * off, top(z) + normal[1] * off, z + normal[2] * off)
+
+    q0, q1 = lift(p0), lift(p1)
+    length_dir, length = _norm((q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]))
+    centre = [(a + b) / 2 for a, b in zip(q0, q1)]
+    if along_z:
+        # A rail runs half a pixel past a face, as a slope's own rails do, so the cut square
+        # to the incline hides inside the rail it meets
+        for end, sense in ((p0, -1), (p1, 1)):
+            if min(abs(end[1]), abs(end[1] - 16)) < 1.0E-6:
+                centre = [c + d * sense * 0.25 for c, d in zip(centre, length_dir)]
+                length += 0.5
+    dx, dz = p1[0] - p0[0], p1[1] - p0[1]
+    flat_length = (dx * dx + dz * dz) ** 0.5
+    across = (-dz / flat_length * width, 0, dx / flat_length * width)
+    across = (across[0], s * across[2], across[2])
+    side, _ = _norm(_cross(normal, length_dir))
+    across_width = abs(_dot(across, side))
+    thick = (y1 - y0) * 2 ** 0.5
+    if along_z:
+        axes, size = (side, normal, length_dir), (across_width, thick, length)
+    else:
+        axes, size = (length_dir, normal, _cross(length_dir, normal)), (length, thick, across_width)
+    # The turn as vanilla's x, y, z angles, which it applies x first, then y, then z
+    r = [[axes[c][r] for c in range(3)] for r in range(3)]
+    ay = math.degrees(math.asin(max(-1.0, min(1.0, -r[2][0]))))
+    ax = math.degrees(math.atan2(r[2][1], r[2][2]))
+    az = math.degrees(math.atan2(r[1][0], r[0][0]))
+    frm = [round(c - h / 2, 4) for c, h in zip(centre, size)]
+    to = [round(c + h / 2, 4) for c, h in zip(centre, size)]
+    return {"from": frm, "to": to, "faces": faces,
+            "rotation": {"origin": [round(c, 4) for c in centre], "x": round(ax, 4), "y": round(ay, 4), "z": round(az, 4)}}
+
+
+def slope_easing(mirror, rise):
+    place = (lambda p: (16 - p[0], p[1])) if mirror else (lambda p: p)
+    elements = [lifted_box((1, z), (15, z), 2, 0, TIE_HEIGHT, tie_faces(14), rise, False) for z in TIE_CENTRES]
+    for column, line in zip(RAILS, ease_rails()):
+        points = [place(p) for p in split_at(line, 16)[0]]
+        for a, b in zip(points, points[1:]):
+            length = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
+            elements.append(lifted_box(a, b, 2, TIE_HEIGHT, TIE_HEIGHT + RAIL_HEIGHT, rail_faces(column, length), rise, True))
+    return {"ambientocclusion": False, "textures": {"particle": "#rail"}, "elements": elements}
+
+
 def diagonals(directory, name, texture):
     """Four chords under <name>_diagonal_<curve>, eight run ends under
     <name>_diagonal_<curve>_<face> and two easings under <name>_diagonal_end_<hand>, all
-    pointing at <texture>."""
+    pointing at <texture>, and the two easings laid on a slope under <name>_diagonal_<rise|fall>_<hand>."""
     for curve, (cx, cz, angle) in DIAGONALS.items():
         model = diagonal(cx, cz, angle)
         model["textures"]["rail"] = texture
@@ -644,6 +720,10 @@ def diagonals(directory, name, texture):
         model = easing(mirror)
         model["textures"]["rail"] = texture
         write(os.path.join(directory, "models/block", name + "_diagonal_end_" + hand + ".json"), model)
+        for way, rise in (("rise", True), ("fall", False)):
+            model = slope_easing(mirror, rise)
+            model["textures"]["rail"] = texture
+            write(os.path.join(directory, "models/block", name + "_diagonal_" + way + "_" + hand + ".json"), model)
 
 
 def write(path, data):
@@ -1039,6 +1119,8 @@ def main():
     for name in ("rail", "powered_rail", "powered_rail_on", "detector_rail", "detector_rail_on", "activator_rail", "activator_rail_on"):
         diagonals(VANILLA, name, "minecraft:block/" + name)
     diagonals(MOD, "wooden_rail", NS + ":block/wooden_rail")
+    for name in ("copper_powered_rail", "copper_powered_rail_on"):
+        diagonals(MOD, name, NS + ":block/" + name)
 
     for name in ("wooden_rail", "copper_powered_rail", "cross_rail", "tee_rail", "dropper_minecart", "dispenser_minecart"):
         item(name)
