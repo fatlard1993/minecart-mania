@@ -73,8 +73,10 @@ public final class RiderViewRides implements FabricClientGameTest {
 				return 0;
 			});
 
-			// The same at a few frames a second, as a slow machine draws it: the view eases by the
-			// clock, so the fewer frames, the further it trails the cart round the loop
+			// The same at a few frames a second, as a slow machine draws it. A turn taken up as it
+			// arrives rather than where the cart is drawn faces the view back here, at so few frames.
+			// The view taking the shorter way back once it trails by nearly half a turn does not show
+			// here at any frame rate, and above only in about one run of three.
 			Lapped slow = lapLoop(session, o.offset(0, 0, 12), SLOW_FRAMES);
 			if (slow.leastAlong() < -0.5) failures.add("the first laps round a loop at " + SLOW_FRAMES + " frames a second the view swung round to face back down the track: " + slow.leastAlong() + " along the way it went");
 			if (!failures.isEmpty()) throw new AssertionError(String.join("\n", failures));
