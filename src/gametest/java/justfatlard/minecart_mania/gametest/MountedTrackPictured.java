@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
@@ -79,13 +80,15 @@ public final class MountedTrackPictured implements FabricClientGameTest {
 		level.setBlock(base.offset(5, 3, 0), wall(wall, WallTrack.ALONG), 2);
 
 		// Rails with something drawn between their sleepers, unlit and lit, flat and sloped, close up
+		// Set as given: shaped on placement the slope lay flat once the rail south of it joined, and the
+		// lit ones went dark with no cart or redstone to keep them lit
 		for (int dx = 7; dx <= 12; dx++) for (int dz = 0; dz <= 4; dz++) level.setBlockAndUpdate(base.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
 		level.setBlockAndUpdate(base.offset(8, 0, 0), Blocks.STONE.defaultBlockState());
-		level.setBlock(base.offset(8, 0, 1), Blocks.DETECTOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.DetectorRailBlock.SHAPE, RailShape.ASCENDING_NORTH), 2);
-		level.setBlock(base.offset(8, 0, 2), Blocks.DETECTOR_RAIL.defaultBlockState(), 2);
-		level.setBlock(base.offset(8, 0, 3), Blocks.DETECTOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.DetectorRailBlock.POWERED, true), 2);
-		level.setBlock(base.offset(10, 0, 2), Blocks.ACTIVATOR_RAIL.defaultBlockState(), 2);
-		level.setBlock(base.offset(10, 0, 3), Blocks.ACTIVATOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.PoweredRailBlock.POWERED, true), 2);
+		level.setBlock(base.offset(8, 0, 1), Blocks.DETECTOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.DetectorRailBlock.SHAPE, RailShape.ASCENDING_NORTH), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+		level.setBlock(base.offset(8, 0, 2), Blocks.DETECTOR_RAIL.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+		level.setBlock(base.offset(8, 0, 3), Blocks.DETECTOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.DetectorRailBlock.POWERED, true), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+		level.setBlock(base.offset(10, 0, 2), Blocks.ACTIVATOR_RAIL.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
+		level.setBlock(base.offset(10, 0, 3), Blocks.ACTIVATOR_RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.PoweredRailBlock.POWERED, true), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
 
 		// A cart hanging under the ceiling with a rider, and one standing on the wall
 		var hanging = cart(level, new Vec3(base.getX() + 0.5, base.getY() + 3.2, base.getZ() + 2.5));
