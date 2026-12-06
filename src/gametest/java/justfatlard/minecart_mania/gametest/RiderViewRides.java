@@ -28,8 +28,9 @@ import org.joml.Vector3f;
 
 /**
  * The player's own view riding a cart: carried round a curve on the floor with the mouse never
- * touched, and round a loop up a wall, along a ceiling and down the far wall without the view
- * jumping anywhere, and upside down under the ceiling.
+ * touched, and round a loop up a wall, along a ceiling and down the far wall, lap after lap as the
+ * cart speeds up, without the view swinging round to face back down the track, drawn at full speed
+ * or at a few frames a second; and upside down under the ceiling.
  */
 public final class RiderViewRides implements FabricClientGameTest {
 	private static final String MOD_ID = "minecart-mania-justfatlard";
@@ -64,36 +65,82 @@ public final class RiderViewRides implements FabricClientGameTest {
 
 			// Round a loop on its end
 			BlockPos o = ask(session, server -> session.player().blockPosition().offset(6, 14, 0));
+			Lapped smooth = lapLoop(session, o, 0);
+			if (!smooth.upsideDown()) failures.add("riding along a ceiling, the view never turned upside down");
+			if (smooth.leastAlong() < -0.5) failures.add("the first laps round a loop the view swung round to face back down the track: " + smooth.leastAlong() + " along the way it went");
 			ask(session, server -> {
-				loop(server.overworld(), o);
-				ride(server.overworld(), session, Vec3.atBottomCenterOf(o.offset(0, 0, 2)), new Vec3(0, 0, -0.5), 180F);
+				session.player().stopRiding();
 				return 0;
 			});
-			// The first time round, the view faces the way the cart is going, give or take the ease:
-			// facing back down the track is the view having swung round. Only the first lap,
-			// because the powered loop speeds the cart up lap on lap.
-			Vec3 lastAt = null;
-			double leastAlong = 1;
-			boolean upsideDown = false;
-			for (int tick = 0; tick < 120; tick++) {
+
+			// The same at a few frames a second, as a slow machine draws it: the view eases by the
+			// clock, so the fewer frames, the further it trails the cart round the loop
+			Lapped slow = lapLoop(session, o.offset(0, 0, 12), SLOW_FRAMES);
+			if (slow.leastAlong() < -0.5) failures.add("the first laps round a loop at " + SLOW_FRAMES + " frames a second the view swung round to face back down the track: " + slow.leastAlong() + " along the way it went");
+			if (!failures.isEmpty()) throw new AssertionError(String.join("\n", failures));
+		});
+		System.out.println("[minecart-mania test] PASSED RiderViewRides");
+	}
+
+	private static final int SLOW_FRAMES = 15;
+	private static final int LAPS = 3;
+
+	private record Lapped(double leastAlong, boolean upsideDown) {}
+
+	/**
+	 * The player sent round a loop built at {@code o}, drawn at no more than {@code frames} a second
+	 * where that is above 0: the least the view faced along the way the cart went over its first
+	 * laps, and whether it turned upside down. The view trails the cart furthest on the laps at
+	 * speed, and a view swung round to face back down the track faces against the way it goes.
+	 */
+	private static Lapped lapLoop(Smoke.Session session, BlockPos o, int frames) {
+		ask(session, server -> {
+			loop(server.overworld(), o);
+			ride(server.overworld(), session, Vec3.atBottomCenterOf(o.offset(0, 0, 2)), new Vec3(0, 0, -0.5), 180F);
+			return 0;
+		});
+		int framesWere = session.context().computeOnClient(client -> client.options.framerateLimit().get());
+		Vec3 lastAt = null;
+		double leastAlong = 1;
+		boolean upsideDown = false;
+		boolean overTop = false;
+		int laps = 0;
+		try {
+			for (int tick = 0; tick < 120 && laps < LAPS; tick++) {
+				if (frames > 0) {
+					// Set every tick: the test harness puts its own options back
+					session.context().computeOnClient(client -> {
+						client.options.framerateLimit().set(frames);
+						return 0;
+					});
+				}
 				session.waitTicks(1);
 				Object[] seen = session.context().computeOnClient(client -> new Object[] {
 					new Quaternionf(client.gameRenderer.mainCamera().rotation()), client.player.getVehicle().position()});
 				Quaternionf view = (Quaternionf) seen[0];
 				Vec3 at = (Vec3) seen[1];
 				if (view.transform(new Vector3f(0, 1, 0)).y < -0.5F) upsideDown = true;
-				if (lastAt != null && tick >= 5 && tick < 45 && at.distanceTo(lastAt) > 0.05) {
+				if (at.y > o.getY() + 2) overTop = true;
+				else if (overTop && at.y < o.getY() + 0.5) {
+					overTop = false;
+					laps++;
+				}
+				// The first few ticks the view is still settling from getting in
+				if (lastAt != null && tick >= 5 && at.distanceTo(lastAt) > 0.05) {
 					Vector3f facing = view.transform(new Vector3f(0, 0, -1));
 					Vec3 going = at.subtract(lastAt).normalize();
 					leastAlong = Math.min(leastAlong, facing.x * going.x + facing.y * going.y + facing.z * going.z);
 				}
 				lastAt = at;
 			}
-			if (!upsideDown) failures.add("riding along a ceiling, the view never turned upside down");
-			if (leastAlong < -0.5) failures.add("the first time round a loop the view swung round to face back down the track: " + leastAlong + " along the way it went");
-			if (!failures.isEmpty()) throw new AssertionError(String.join("\n", failures));
-		});
-		System.out.println("[minecart-mania test] PASSED RiderViewRides");
+		} finally {
+			session.context().computeOnClient(client -> {
+				client.options.framerateLimit().set(framesWere);
+				return 0;
+			});
+		}
+		if (laps < LAPS) throw new AssertionError("the cart sent round a loop did not go round it " + LAPS + " times: " + laps + " laps");
+		return new Lapped(leastAlong, upsideDown);
 	}
 
 	/** The player in a fresh cart at {@code at}, facing {@code yaw}, rolling at {@code motion}. */
