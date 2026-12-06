@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PoweredRailBlock;
+import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.EntityHitResult;
@@ -178,15 +179,17 @@ public final class RampJumps implements FabricClientGameTest {
 		for (BlockPos pos : BlockPos.betweenClosed(o.offset(-RUN_IN - 2, -1, -2), o.offset(LENGTH + 2, 20, 2))) {
 			level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 		}
+		// Laid as given, not shaped by vanilla on placement: with no rail one up past its top, vanilla laid
+		// the ramp flat, and a plain rail lies north-south until shaped, so the rail beyond is turned by hand.
 		BlockState lit = Blocks.POWERED_RAIL.defaultBlockState().setValue(PoweredRailBlock.POWERED, true);
 		for (int dx = -RUN_IN; dx <= RAMP; dx++) {
 			level.setBlock(o.offset(dx, -1, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
-			level.setBlock(o.offset(dx, 0, 0), lit.setValue(PoweredRailBlock.SHAPE, dx == RAMP ? RailShape.ASCENDING_EAST : RailShape.EAST_WEST), Block.UPDATE_CLIENTS);
+			level.setBlock(o.offset(dx, 0, 0), lit.setValue(PoweredRailBlock.SHAPE, dx == RAMP ? RailShape.ASCENDING_EAST : RailShape.EAST_WEST), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
 		}
 		int from = beyond == Beyond.GAP ? RAMP + 1 + GAP : RAMP + 1;
 		for (int dx = from; dx <= LENGTH; dx++) {
 			level.setBlock(o.offset(dx, 0, 0), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-			if (beyond != Beyond.GROUND) level.setBlock(o.offset(dx, 1, 0), Blocks.RAIL.defaultBlockState().setValue(BaseRailBlock.WATERLOGGED, false), Block.UPDATE_CLIENTS);
+			if (beyond != Beyond.GROUND) level.setBlock(o.offset(dx, 1, 0), Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST).setValue(BaseRailBlock.WATERLOGGED, false), Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
 		}
 		AbstractMinecart[] carts = new AbstractMinecart[count];
 		int[] ids = new int[count];
