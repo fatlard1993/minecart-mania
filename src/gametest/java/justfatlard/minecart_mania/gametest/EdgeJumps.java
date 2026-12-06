@@ -188,7 +188,8 @@ public final class EdgeJumps implements FabricClientGameTest {
 
 	/**
 	 * A redstone wall seven high, a lit powered climb up its south face ending at its top with
-	 * nothing above, and a floor of rail running south from its foot. A cart on the climb going up.
+	 * nothing above, and a floor of rail running south from its foot to a block at its far end. A
+	 * cart on the climb going up.
 	 */
 	private static int climb(ServerLevel level, BlockPos o) {
 		clear(level, o.offset(-2, -2, -2), o.offset(2, 24, 13));
@@ -207,6 +208,8 @@ public final class EdgeJumps implements FabricClientGameTest {
 				lay(level, o.offset(dx, 0, dz), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_SOUTH)
 					.setValue(BaseRailBlock.WATERLOGGED, false));
 			}
+			// Straight lines run the cart that lands on them off their far end, a level end it falls from
+			set(level, o.offset(dx, 0, 13), Blocks.STONE.defaultBlockState());
 		}
 		return cart(level, new Vec3(o.getX() + 0.5, o.getY() + 0.65 - 0.35, o.getZ() + 0.45), new Vec3(0, 0.6, 0)).getId();
 	}
