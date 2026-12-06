@@ -214,8 +214,11 @@ public final class ChainedLoops implements FabricClientGameTest {
 			set(level, o.offset(1, dy, 5), body);
 		}
 		// The way in, x = 0, and the way out, x + 1
-		for (int dz = 1; dz <= IN; dz++) set(level, o.offset(0, 0, dz), floor(kind, powered));
-		for (int dz = -OUT; dz <= 3; dz++) set(level, o.offset(1, 0, dz), dz > -15 ? floor(kind, powered) : floor(Blocks.RAIL, false));
+		// Laid as given, without vanilla's shaping: the two lines run side by side under the loop,
+		// and placed one by one the iron way in's last rail curved east onto the way out, so a
+		// slow train ran off along the way out and never reached the wall
+		for (int dz = 1; dz <= IN; dz++) lay(level, o.offset(0, 0, dz), floor(kind, powered));
+		for (int dz = -OUT; dz <= 3; dz++) lay(level, o.offset(1, 0, dz), dz > -15 ? floor(kind, powered) : floor(Blocks.RAIL, false));
 		// Ground past both ends, which a cart rolls off onto rather than flying off
 		for (int dz = 1; dz <= 2; dz++) {
 			set(level, o.offset(1, -1, -OUT - dz), Blocks.STONE.defaultBlockState());
@@ -296,6 +299,15 @@ public final class ChainedLoops implements FabricClientGameTest {
 		}
 		for (AbstractMinecart cart : carts) cart.setDeltaMovement(new Vec3(0, 0, -speed));
 		return ids;
+	}
+
+	/**
+	 * A floor rail set as it is given. Setting a block runs its onPlace whatever the update flags,
+	 * short of UPDATE_SKIP_ON_PLACE, and a rail's onPlace turns it, and the rails beside it, to
+	 * join whatever it can reach.
+	 */
+	private static void lay(ServerLevel level, BlockPos pos, BlockState state) {
+		level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
 	}
 
 	private static void set(ServerLevel level, BlockPos pos, BlockState state) {
