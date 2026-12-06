@@ -65,8 +65,8 @@ public final class EdgeJumps implements FabricClientGameTest {
 					flat(level, player, train, 3, 1.2, true),
 					flat(level, player, slow, 1, 0.25, false),
 					{climb(level, climb)},
-					{ceiling(level, ceiling, 0.6)},
-					{ceiling(level, hang, 0.2)}};
+					{ceiling(level, ceiling, END - 3, 0.6)},
+					{ceiling(level, hang, 0, 0.2)}};
 			});
 
 			double climbHighest = Double.NEGATIVE_INFINITY, climbOut = Double.NEGATIVE_INFINITY;
@@ -214,8 +214,12 @@ public final class EdgeJumps implements FabricClientGameTest {
 		return cart(level, new Vec3(o.getX() + 0.5, o.getY() + 0.65 - 0.35, o.getZ() + 0.45), new Vec3(0, 0.6, 0)).getId();
 	}
 
-	/** A stone ceiling with iron ceiling rail under it east to an end at {@code END}, rail on a floor five below running on past it. A cart at the west end going east. */
-	private static int ceiling(ServerLevel level, BlockPos o, double speed) {
+	/**
+	 * A stone ceiling with iron ceiling rail under it east to an end at {@code END}, rail on a floor
+	 * five below running on past it. A cart on it {@code start} blocks along, going east. Along the
+	 * ceiling a cart slows as on floor rail, so one meant to leave the end fast starts near it.
+	 */
+	private static int ceiling(ServerLevel level, BlockPos o, int start, double speed) {
 		clear(level, o.offset(-2, -6, -2), o.offset(LENGTH + 2, 2, 2));
 		BlockState rail = MountedRails.kindOf(Blocks.RAIL).ceiling().defaultBlockState().setValue(CeilingRailBlock.TRACK, RailShape.EAST_WEST);
 		for (int dx = -1; dx <= END; dx++) {
@@ -226,7 +230,7 @@ public final class EdgeJumps implements FabricClientGameTest {
 			set(level, o.offset(dx, -5, 0), Blocks.STONE.defaultBlockState());
 			set(level, o.offset(dx, -4, 0), Blocks.RAIL.defaultBlockState().setValue(BaseRailBlock.WATERLOGGED, false));
 		}
-		return cart(level, SurfaceRide.restingSpot(rail, o), new Vec3(speed, 0, 0)).getId();
+		return cart(level, SurfaceRide.restingSpot(rail, o.offset(start, 0, 0)), new Vec3(speed, 0, 0)).getId();
 	}
 
 	private static AbstractMinecart cart(ServerLevel level, Vec3 at, Vec3 motion) {
