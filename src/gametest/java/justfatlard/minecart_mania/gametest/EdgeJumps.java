@@ -185,10 +185,13 @@ public final class EdgeJumps implements FabricClientGameTest {
 			set(level, o.above(dy), up);
 		}
 		for (int dy = 0; dy <= 6; dy++) level.neighborChanged(o.above(dy), wall, null);
+		// Three lines laid side by side, as given: shaped on placement, each line's first rail curved
+		// into the line beside it, so the front row was a bend rather than three straight runs
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = 1; dz <= 12; dz++) {
 				set(level, o.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
-				set(level, o.offset(dx, 0, dz), Blocks.RAIL.defaultBlockState().setValue(BaseRailBlock.WATERLOGGED, false));
+				lay(level, o.offset(dx, 0, dz), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_SOUTH)
+					.setValue(BaseRailBlock.WATERLOGGED, false));
 			}
 		}
 		return cart(level, new Vec3(o.getX() + 0.5, o.getY() + 0.65 - 0.35, o.getZ() + 0.45), new Vec3(0, 0.6, 0)).getId();
@@ -235,6 +238,11 @@ public final class EdgeJumps implements FabricClientGameTest {
 	 */
 	private static void set(ServerLevel level, BlockPos pos, BlockState state) {
 		level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+	}
+
+	/** A floor rail set exactly as given: skipping onPlace skips the shaping, and its power updates with it. */
+	private static void lay(ServerLevel level, BlockPos pos, BlockState state) {
+		level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE);
 	}
 
 	private static void click(ServerLevel level, ServerPlayer player, AbstractMinecart cart) {
