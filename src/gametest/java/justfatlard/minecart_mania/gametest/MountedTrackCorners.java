@@ -257,7 +257,12 @@ public final class MountedTrackCorners implements FabricClientGameTest {
 		level.setBlockAndUpdate(pos, state);
 	}
 
-	/** Placed without telling its neighbours, so nothing reshapes what the test laid out. */
+	/**
+	 * Placed without telling its neighbours. That alone does not keep a rail as laid:
+	 * setting a block runs its onPlace whatever the flags, short of UPDATE_SKIP_ON_PLACE, and a
+	 * floor rail's onPlace (vanilla's, and RailMeetsWallMixin's) turns it and the track beside it
+	 * to join what it can reach. Wall and ceiling track's own onPlace shapes nothing.
+	 */
 	private static void set(ServerLevel level, BlockPos pos, BlockState state) {
 		level.setBlock(pos, state, Block.UPDATE_CLIENTS);
 	}

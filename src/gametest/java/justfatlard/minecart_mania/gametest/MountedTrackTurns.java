@@ -237,7 +237,12 @@ public final class MountedTrackTurns implements FabricClientGameTest {
 		for (BlockPos pos : BlockPos.betweenClosed(from, to)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 	}
 
-	/** Track is set without its neighbours being told, so nothing reshapes what the test laid out. */
+	/**
+	 * Track is set without its neighbours being told. That alone does not keep a rail as laid:
+	 * setting a block runs its onPlace whatever the flags, short of UPDATE_SKIP_ON_PLACE, and a
+	 * floor rail's onPlace (vanilla's, and RailMeetsWallMixin's) turns it and the track beside it.
+	 * What is laid here keeps its shape because wall and ceiling track's own onPlace shapes nothing.
+	 */
 	private static void set(ServerLevel level, BlockPos pos, BlockState state) {
 		level.setBlock(pos, state, Block.UPDATE_CLIENTS);
 	}
