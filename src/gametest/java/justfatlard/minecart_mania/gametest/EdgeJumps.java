@@ -38,8 +38,8 @@ import net.minecraft.world.phys.Vec3;
  * Jumps off the sudden end of any track, not only a slope's top.
  *
  * <p>A cart run fast along lit gold rail off a level end flies the gap and comes down on the rail
- * laid beyond it a block lower; a train of three chained carts does the same and lands still
- * chained; a cart rolling slowly off the same end drops into the gap. A cart driven up a lit
+ * laid beyond it a block lower; a train of three chained carts does the same, a chain's length
+ * apart the whole way, and lands still chained; a cart rolling slowly off the same end drops into the gap. A cart driven up a lit
  * powered climb that ends at the top of its wall is thrown up and out from the wall and comes
  * down on the rails on the floor in front of it. A cart running fast along a ceiling that ends
  * flies on off the end and falls away from it onto rail below; one running slowly stops at the
@@ -71,6 +71,7 @@ public final class EdgeJumps implements FabricClientGameTest {
 
 			double climbHighest = Double.NEGATIVE_INFINITY, climbOut = Double.NEGATIVE_INFINITY;
 			double ceilingLowest = Double.POSITIVE_INFINITY, fastLowest = Double.POSITIVE_INFINITY;
+			double shortest = Double.POSITIVE_INFINITY, longest = 0;
 			for (int tick = 0; tick < 160; tick++) {
 				session.waitTicks(1);
 				Vec3[] at = ask(session, server -> new Vec3[] {
@@ -81,9 +82,22 @@ public final class EdgeJumps implements FabricClientGameTest {
 				}
 				if (at[1] != null) ceilingLowest = Math.min(ceilingLowest, at[1].y);
 				if (at[2] != null && at[2].x < fast.getX() + END + GAP + 1) fastLowest = Math.min(fastLowest, at[2].y);
+				// The train off the end: once its first cart has left the rail, every link holds its length
+				Vec3[] train3 = ask(session, server -> new Vec3[] {
+					position(server, carts[1][0]), position(server, carts[1][1]), position(server, carts[1][2])});
+				if (train3[0] != null && train3[0].x > train.getX() + END) {
+					for (int k = 0; k + 1 < train3.length; k++) {
+						if (train3[k] == null || train3[k + 1] == null) continue;
+						double d = train3[k].distanceTo(train3[k + 1]);
+						shortest = Math.min(shortest, d);
+						longest = Math.max(longest, d);
+					}
+				}
 			}
 
 			List<String> failures = new ArrayList<>();
+			if (shortest < 1.0) failures.add("a chained train run off a level end piled up: two carts came within " + shortest);
+			if (longest > 2.3) failures.add("a chained train run off a level end stretched: two carts went " + longest + " apart");
 			if (fastLowest < fast.getY() - 1.5) failures.add("a cart run fast off a level end dropped into the gap: lowest " + (fastLowest - fast.getY()));
 			if (climbHighest < climb.getY() + 7 + 1) failures.add("a cart driven up a climb that ends did not fly off its top: highest " + (climbHighest - climb.getY() - 7) + " over the end");
 			if (climbOut < climb.getZ() + 1.5) failures.add("a cart off the top of a climb did not go out from the wall: " + (climbOut - climb.getZ()));
