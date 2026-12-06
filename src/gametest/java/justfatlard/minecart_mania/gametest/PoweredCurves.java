@@ -148,7 +148,11 @@ public final class PoweredCurves implements FabricClientGameTest {
 		}
 	}
 
-	/** A straight powered rail at a corner, set without shaping, shift-clicked: it steps to the curve. */
+	/**
+	 * A straight powered rail at a corner, shift-clicked: it steps to the curve. Set without its
+	 * neighbours told, but its onPlace still turns it to what it joins, so it starts straight one
+	 * way or the other; up to four clicks, until it curves.
+	 */
 	private static void cycle(ServerLevel level, ServerPlayer player, BlockPos o) {
 		floor(level, o, 2);
 		BlockState gold = Blocks.POWERED_RAIL.defaultBlockState();
