@@ -2,6 +2,7 @@ package justfatlard.minecart_mania.cart;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -9,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import justfatlard.minecart_mania.rail.TrackPath;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -89,6 +91,8 @@ public final class Jumps {
 		private final List<Double> along = new ArrayList<>();
 		/** Carts riding the path: how far behind the first along it. */
 		private final Map<UUID, Double> behind = new ConcurrentHashMap<>();
+		/** Carts come off the end this tick, in the order they came: how far along the path each is. */
+		private final Map<UUID, Double> joining = new LinkedHashMap<>();
 		/** Carts set down on the rail where the first came down. */
 		private final Set<UUID> down = new HashSet<>();
 		private double lastBehind;
@@ -145,6 +149,7 @@ public final class Jumps {
 	}
 
 	public static void register() {
+		ServerTickEvents.END_LEVEL_TICK.register(Jumps::carry);
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			FLIGHTS.remove(entity.getUUID());
 			TRAINS.remove(entity.getUUID());
@@ -166,7 +171,7 @@ public final class Jumps {
 	public static boolean isAloft(AbstractMinecart cart) {
 		if (isFlying(cart)) return true;
 		Flight flight = TRAINS.get(cart.getUUID());
-		return flight != null && flight.behind.containsKey(cart.getUUID());
+		return flight != null && (flight.behind.containsKey(cart.getUUID()) || flight.joining.containsKey(cart.getUUID()));
 	}
 
 	/** One of a chained train going over a jump, in the air or not yet. */
@@ -203,11 +208,10 @@ public final class Jumps {
 		Long last = FLIGHTS.get(id);
 		if (last != null && last == now) return true;
 		Flight flight = TRAINS.get(id);
-		if (flight != null && !id.equals(flight.lead)) {
-			if (flight.behind.containsKey(id) || !flight.down.contains(id) && join(flight, cart)) {
-				follow(cart, level, flight);
-				return true;
-			}
+		// Carried along the path once the whole train has moved, at the end of the tick
+		if (flight != null && !id.equals(flight.lead)
+				&& (flight.behind.containsKey(id) || flight.joining.containsKey(id) || !flight.down.contains(id) && join(flight, cart))) {
+			return true;
 		}
 		boolean launched = false;
 		if (!isFlying(cart)) {
@@ -226,7 +230,9 @@ public final class Jumps {
 		boolean ontoRail = !launched && railAlong(level, cart.position(), motion);
 		// Coming down on rail is riding on, not a fall
 		if (ontoRail) cart.resetFallDistance();
-		cart.move(MoverType.SELF, motion);
+		// A chained cart taking off has already made part of this tick's move along its rail, and
+		// flies only the rest: the whole of it put it most of a block too far from the cart behind
+		cart.move(MoverType.SELF, launched && !ChainLinks.linksOf(cart).isEmpty() ? motion.scale(leftOf(cart, motion)) : motion);
 		if (ontoRail && (cart.onGround() || BaseRailBlock.isRail(level.getBlockState(cart.getCurrentBlockPosOrRailBelow())))) {
 			// Down on rail, riding on along it at the speed it came down with
 			Vec3 across = motion.horizontal();
@@ -235,6 +241,12 @@ public final class Jumps {
 		}
 		if (!cart.onGround() || launched) cart.setDeltaMovement(cart.getDeltaMovement().scale(drag));
 		return true;
+	}
+
+	/** How much of {@code motion} is still to go this tick, after the way the cart has come since the tick began. */
+	private static double leftOf(AbstractMinecart cart, Vec3 motion) {
+		double length = motion.length();
+		return length < 1.0E-6 ? 1.0 : Math.max(0.0, 1.0 - cart.position().distanceTo(cart.oldPosition()) / length);
 	}
 
 	/** Whether there is rail anywhere along a tick's flight from {@code from}, where the cart may come down on it. */
@@ -346,15 +358,48 @@ public final class Jumps {
 	/** A cart of the train come off the end where the first did: it rides the path from here. */
 	private static boolean join(Flight flight, AbstractMinecart cart) {
 		if (flight.path.isEmpty() || cart.position().distanceTo(flight.path.getFirst()) > JOIN_REACH) return false;
-		double at = Math.max(0.0, cart.position().subtract(flight.path.getFirst()).dot(flight.way(0.0)));
-		double behind = Math.max(flight.reach() - at, flight.lastBehind + LEAST_GAP);
-		flight.lastBehind = behind;
-		flight.behind.put(cart.getUUID(), behind);
+		flight.joining.put(cart.getUUID(), Math.max(0.0, cart.position().subtract(flight.path.getFirst()).dot(flight.way(0.0))));
 		return true;
 	}
 
+	/**
+	 * Every train going over a jump in this level, once all its carts have moved: the first
+	 * cart's place added to the path, whether it has come down, and each cart in the air carried
+	 * to its place behind it. Done here and not as each cart moves, since a cart moving before
+	 * the first in the tick would be measured from where the first was a tick ago.
+	 */
+	private static void carry(ServerLevel level) {
+		Set<Flight> seen = new HashSet<>();
+		for (Flight flight : TRAINS.values()) {
+			if (!seen.add(flight) || !(level.getEntity(flight.lead) instanceof AbstractMinecart lead) || !lead.isAlive()) continue;
+			double before = flight.reach();
+			flight.record(lead.position());
+			double headway = flight.reach() - before;
+			if (!flight.hasLanded()) {
+				if (lead.isOnRails() && flight.path.size() > 1) flight.landed = flight.path.size() - 1;
+				else flight.speed = headway;
+			}
+			for (Map.Entry<UUID, Double> joined : flight.joining.entrySet()) {
+				// Never further back than its chain's length from the cart ahead: off the end of
+				// its rail vanilla drops what was left of the cart's move, so a cart leaving the end
+				// waits at it for the rest of the tick while the first flies on
+				double behind = Math.clamp(flight.reach() - joined.getValue(), flight.lastBehind + LEAST_GAP, flight.lastBehind + ChainLinks.REST);
+				flight.lastBehind = behind;
+				flight.behind.put(joined.getKey(), behind);
+			}
+			flight.joining.clear();
+			flight.stalled = !flight.behind.isEmpty() && headway < 0.01 ? flight.stalled + 1 : 0;
+			// Front to back, so each cart moves out of the way of the one coming on behind it
+			List<UUID> riding = new ArrayList<>(flight.behind.keySet());
+			riding.sort(java.util.Comparator.comparingDouble(flight.behind::get));
+			for (UUID id : riding) {
+				if (level.getEntity(id) instanceof AbstractMinecart cart) follow(cart, flight);
+			}
+		}
+	}
+
 	/** A cart of a train in the air, carried on along the train's path; set down on the rail once it reaches where the first came down. */
-	private static void follow(AbstractMinecart cart, ServerLevel level, Flight flight) {
+	private static void follow(AbstractMinecart cart, Flight flight) {
 		UUID id = cart.getUUID();
 		double a = Math.max(0.0, flight.reach() - flight.behind.get(id));
 		Vec3 step = flight.at(a).subtract(cart.position());
@@ -372,11 +417,10 @@ public final class Jumps {
 	}
 
 	/**
-	 * A train going over a jump, at the start of a tick, before any of its carts move: the first
-	 * cart's place added to the path, and whether it has come down. False once the flight is over,
-	 * every cart down on the rail beyond, or has gone wrong, the train lost its first cart or the
-	 * first came down off the rails; the train is pulled as usual again, and any cart still in the
-	 * air flies on as it is going.
+	 * A train going over a jump, at the start of a tick, before any of its carts move. False once
+	 * the flight is over, every cart down on the rail beyond, or has gone wrong, the train lost
+	 * its first cart or the first came down off the rails; the train is pulled as usual again,
+	 * and any cart still in the air flies on as it is going.
 	 */
 	static boolean advance(ServerLevel level, Flight flight, List<AbstractMinecart> train) {
 		AbstractMinecart lead = null;
@@ -386,14 +430,6 @@ public final class Jumps {
 			end(level, flight, true);
 			return false;
 		}
-		double before = flight.reach();
-		flight.record(lead.position());
-		double headway = flight.reach() - before;
-		if (!flight.hasLanded()) {
-			if (lead.isOnRails() && flight.path.size() > 1) flight.landed = flight.path.size() - 1;
-			else flight.speed = headway;
-		}
-		flight.stalled = !flight.behind.isEmpty() && headway < 0.01 ? flight.stalled + 1 : 0;
 		if (flight.hasLanded() && flight.behind.isEmpty()) {
 			boolean over = true;
 			for (AbstractMinecart cart : train) {
@@ -409,6 +445,8 @@ public final class Jumps {
 
 	private static void end(ServerLevel level, Flight flight, boolean letGo) {
 		TRAINS.values().removeIf(f -> f == flight);
-		if (letGo) for (UUID id : flight.behind.keySet()) FLIGHTS.put(id, level.getGameTime());
+		if (!letGo) return;
+		for (UUID id : flight.behind.keySet()) FLIGHTS.put(id, level.getGameTime());
+		for (UUID id : flight.joining.keySet()) FLIGHTS.put(id, level.getGameTime());
 	}
 }
