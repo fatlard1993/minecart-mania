@@ -1,5 +1,6 @@
 {
   "demo": {
+    "guide": { "name": "Conductor", "disguise": "minecraft:villager" },
     "name": "Minecart Mania",
     "icon": "minecart-mania-justfatlard:copper_powered_rail",
     "about": [
