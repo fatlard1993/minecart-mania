@@ -3,6 +3,9 @@
     "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
   ],
   "versions": {
+    "1.3.3": [
+      "The demo's guide is Conductor as a villager, where npcd is installed."
+    ],
     "1.3.2": [
       "A cart takes the bend between floor, wall and ceiling at the pace it had on the straight, so a chained train run fast into a loop no longer runs one cart halfway into the next.",
       "A cart coming down off a wall onto a floor rail carries on along it by the rest of that tick's travel, instead of stopping at the rail's end for the tick: two chained carts coming off on the same tick landed on the very same spot and stayed there.",
