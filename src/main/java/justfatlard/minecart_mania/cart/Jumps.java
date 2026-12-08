@@ -48,6 +48,8 @@ import org.jspecify.annotations.Nullable;
  * which is never off the rails; and a train laying its own line ahead of itself, which stops at
  * the end of what it has laid as it always has.
  *
+ * <p>A cart coming down on slime is thrown back up and flies on, not down: see {@link SlimeBounce}.
+ *
  * <p>A chained train goes over as one: see {@link Flight}.
  */
 public final class Jumps {
@@ -216,10 +218,14 @@ public final class Jumps {
 		boolean launched = false;
 		if (!isFlying(cart)) {
 			FLIGHTS.remove(id);
-			if (!launch(cart, level)) return false;
-			launched = true;
-			begin(cart, level);
-		} else if (cart.onGround()) {
+			if (launch(cart, level)) {
+				launched = true;
+				begin(cart, level);
+			} else if (!SlimeBounce.rising(cart) || !ChainLinks.linksOf(cart).isEmpty()) {
+				return false;
+			}
+			// Else thrown up off a bouncy block while rolling free: flies on at the speed it has
+		} else if (cart.onGround() && !SlimeBounce.rising(cart)) {
 			// Down off the rails: a cart that lands on rail is back on them before it gets here
 			FLIGHTS.remove(id);
 			if (flight != null) flight.broken = true;
