@@ -48,6 +48,10 @@ import org.jspecify.annotations.Nullable;
  * which is never off the rails; and a train laying its own line ahead of itself, which stops at
  * the end of what it has laid as it always has.
  *
+ * <p>A cart in the air comes down on wall or ceiling track it meets going along it, as on floor
+ * rail: see {@link SurfaceRide#landOn}. It is never caught by track it crosses, nor by the end it
+ * has just flown off.
+ *
  * <p>A cart coming down on slime is thrown back up and flies on, not down: see {@link SlimeBounce}.
  *
  * <p>A chained train goes over as one: see {@link Flight}.
@@ -70,6 +74,10 @@ public final class Jumps {
 
 	/** The tick each cart flying on its own was last flown. */
 	private static final Map<UUID, Long> FLIGHTS = new ConcurrentHashMap<>();
+	/** Where each cart flying on its own left the ground or its track. */
+	private static final Map<UUID, Vec3> TAKEOFFS = new ConcurrentHashMap<>();
+	/** How far from where it took off a cart in the air must be before wall or ceiling track takes it on: never the line it left. */
+	private static final double LAND_AWAY = 1.5;
 	/** The flight of each cart of a chained train going over a jump, every cart of the train sharing one. */
 	private static final Map<UUID, Flight> TRAINS = new ConcurrentHashMap<>();
 
@@ -154,13 +162,31 @@ public final class Jumps {
 		ServerTickEvents.END_LEVEL_TICK.register(Jumps::carry);
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			FLIGHTS.remove(entity.getUUID());
+			TAKEOFFS.remove(entity.getUUID());
 			TRAINS.remove(entity.getUUID());
 		});
 	}
 
 	public static void clear() {
 		FLIGHTS.clear();
+		TAKEOFFS.clear();
 		TRAINS.clear();
+	}
+
+	/**
+	 * Flying on its own or leading its train, and far enough from where it took off that wall or
+	 * ceiling track it meets is somewhere to land, not the end it has just flown off.
+	 */
+	public static boolean mayLand(AbstractMinecart cart) {
+		if (!isFlying(cart)) return false;
+		Vec3 from = TAKEOFFS.get(cart.getUUID());
+		return from == null || cart.position().distanceTo(from) > LAND_AWAY;
+	}
+
+	/** Come down on wall or ceiling track: riding it from here, not flying. */
+	public static void landed(AbstractMinecart cart) {
+		FLIGHTS.remove(cart.getUUID());
+		TAKEOFFS.remove(cart.getUUID());
 	}
 
 	/** Flying on its own, launched off an end this tick or the last. */
@@ -220,11 +246,13 @@ public final class Jumps {
 			FLIGHTS.remove(id);
 			if (launch(cart, level)) {
 				launched = true;
+				TAKEOFFS.put(id, cart.position());
 				begin(cart, level);
 			} else if (!SlimeBounce.rising(cart) || !ChainLinks.linksOf(cart).isEmpty()) {
 				return false;
 			}
 			// Else thrown up off a bouncy block while rolling free: flies on at the speed it has
+			TAKEOFFS.put(id, cart.position());
 		} else if (cart.onGround() && !SlimeBounce.rising(cart)) {
 			// Down off the rails: a cart that lands on rail is back on them before it gets here
 			FLIGHTS.remove(id);
@@ -335,6 +363,7 @@ public final class Jumps {
 		Flight flight = TRAINS.get(cart.getUUID());
 		if (flight != null && !cart.getUUID().equals(flight.lead) && join(flight, cart)) return;
 		FLIGHTS.put(cart.getUUID(), level.getGameTime());
+		TAKEOFFS.put(cart.getUUID(), cart.position());
 		begin(cart, level);
 	}
 
@@ -382,7 +411,7 @@ public final class Jumps {
 			flight.record(lead.position());
 			double headway = flight.reach() - before;
 			if (!flight.hasLanded()) {
-				if (lead.isOnRails() && flight.path.size() > 1) flight.landed = flight.path.size() - 1;
+				if ((lead.isOnRails() || SurfaceRide.isRiding(lead)) && flight.path.size() > 1) flight.landed = flight.path.size() - 1;
 				else flight.speed = headway;
 			}
 			for (Map.Entry<UUID, Double> joined : flight.joining.entrySet()) {
@@ -412,7 +441,9 @@ public final class Jumps {
 		cart.resetFallDistance();
 		cart.move(MoverType.SELF, step);
 		if (flight.hasLanded() && a >= flight.along.get(flight.landed)) {
-			Vec3 across = flight.way(a).horizontal();
+			// Along floor rail the way runs level; along wall or ceiling track it runs the track's own way, up a climb and all
+			Vec3 way = flight.way(a);
+			Vec3 across = BaseRailBlock.isRail(cart.level().getBlockState(cart.getCurrentBlockPosOrRailBelow())) ? way.horizontal() : way;
 			cart.setDeltaMovement(across.lengthSqr() > 1.0E-8 ? across.normalize().scale(flight.speed) : Vec3.ZERO);
 			flight.behind.remove(id);
 			flight.down.add(id);
