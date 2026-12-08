@@ -1,6 +1,7 @@
 package justfatlard.minecart_mania;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import justfatlard.minecart_mania.cart.ChainLinks;
 import justfatlard.minecart_mania.cart.FurnaceControls;
@@ -13,17 +14,18 @@ import justfatlard.pandorical.api.BlockRegistration;
 import justfatlard.pandorical.api.ItemRegistration;
 import justfatlard.pandorical.api.PandoricalApi;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PoweredRailBlock;
@@ -129,13 +131,13 @@ public class Main implements ModInitializer {
 			justfatlard.minecart_mania.cart.Jumps.clear();
 		});
 
-		ResourceKey<CreativeModeTab> tabKey = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("minecart_mania"));
-		CreativeModeTab tab = FabricCreativeModeTab.builder()
-			.title(Component.literal("Minecart Mania"))
-			.icon(() -> new ItemStack(ITEMS.get("copper_powered_rail")))
-			.displayItems((context, entries) -> ITEMS.values().forEach(item -> entries.accept(new ItemStack(item))))
-			.build();
-		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tabKey, tab);
+		// Beside vanilla's rails and carts, in both tabs that list them
+		for (ResourceKey<CreativeModeTab> tab : List.of(CreativeModeTabs.REDSTONE_BLOCKS, CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+			CreativeModeTabEvents.modifyOutputEvent(tab).register(output -> {
+				output.insertAfter(Items.ACTIVATOR_RAIL, BLOCKS.keySet().stream().map(name -> new ItemStack(ITEMS.get(name))).toList());
+				output.insertAfter(Items.TNT_MINECART, WorkingCarts.ITEMS.values().stream().map(ItemStack::new).toList());
+			});
+		}
 
 		LOGGER.info("Loaded");
 	}
