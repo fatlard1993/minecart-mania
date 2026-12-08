@@ -67,6 +67,10 @@ public final class SurfaceRide {
 	private static final double HALF_HEIGHT = 0.35;
 	/** How near a cart's middle must be to mounted track for the track to take it on. */
 	private static final double CATCH = 0.3;
+	/** Points along a tick's flight looked at for track to land on: a fast cart crosses a block in a tick. */
+	private static final int LANDING_SAMPLES = 4;
+	/** How much of its speed a cart in the air must have along a line of mounted track to land on it. */
+	private static final double ALONG_TO_LAND = 0.7;
 	/** A powered rail's push per tick, vanilla's. */
 	private static final double BOOST = 0.06;
 	/** Below this a braking powered rail holds a cart still, enough to hold it against gravity on a climb. */
@@ -220,12 +224,44 @@ public final class SurfaceRide {
 		stepping = null;
 	}
 
+	/**
+	 * A cart in the air off a jump, taken on by wall or ceiling track it comes down onto along
+	 * the track's own line: the first point of this tick's flight where its middle is on the track
+	 * and it is going mostly along it, so a cart flying across a line of track, into the face of
+	 * a climb or past a ceiling, is not snatched sideways onto it. It rides on from there with the
+	 * part of its speed that runs along the track, for what is left of the tick.
+	 */
+	public static boolean landOn(AbstractMinecart cart, ServerLevel level) {
+		Vec3 motion = cart.getDeltaMovement();
+		double speed = motion.length();
+		if (speed < 1.0E-4) return false;
+		for (int i = 0; i <= LANDING_SAMPLES; i++) {
+			double done = i / (double) LANDING_SAMPLES;
+			Vec3 at = cart.position().add(motion.scale(done));
+			Ride ride = locate(level, at);
+			if (ride == null) continue;
+			BlockState state = level.getBlockState(ride.block());
+			TrackPath path = ((MountedRailBlock) state.getBlock()).path(state).offset(ride.block());
+			if (Math.abs(motion.dot(path.tangent(ride.t()))) < ALONG_TO_LAND * speed) continue;
+			cart.setPos(at);
+			cart.resetFallDistance();
+			drive(cart, level, ride, speed * (1 - done));
+			return true;
+		}
+		return false;
+	}
+
 	/** The mounted track the cart is on, found from where it stands: the block it is in, or the one its middle is in. */
 	private static @Nullable Ride locate(AbstractMinecart cart, ServerLevel level) {
-		Vec3 middle = cart.position().add(0, HALF_HEIGHT, 0);
+		return locate(level, cart.position());
+	}
+
+	/** The mounted track a cart standing at {@code at} would be on. */
+	private static @Nullable Ride locate(ServerLevel level, Vec3 at) {
+		Vec3 middle = at.add(0, HALF_HEIGHT, 0);
 		Ride best = null;
 		double bestDistance = CATCH * CATCH;
-		for (BlockPos pos : new BlockPos[] {cart.blockPosition(), BlockPos.containing(middle)}) {
+		for (BlockPos pos : new BlockPos[] {BlockPos.containing(at), BlockPos.containing(middle)}) {
 			BlockState state = level.getBlockState(pos);
 			if (!(state.getBlock() instanceof MountedRailBlock mounted)) continue;
 			TrackPath path = mounted.path(state).offset(pos);
