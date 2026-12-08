@@ -2,7 +2,6 @@ package justfatlard.minecart_mania.mixin;
 
 import justfatlard.minecart_mania.cart.Headings;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.item.ItemStack;
@@ -16,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AbstractMinecart.class)
 public abstract class CartPlacementMixin {
 	@Inject(method = "createMinecart", at = @At("RETURN"))
-	private static <T extends AbstractMinecart> void minecartMania$faceAsPlaced(Level level, double x, double y, double z,
-			EntityType<T> type, EntitySpawnReason reason, ItemStack stack, Player player, CallbackInfoReturnable<T> cir) {
-		T cart = cir.getReturnValue();
+	private static void minecartMania$faceAsPlaced(Level level, double x, double y, double z,
+			EntitySpawnReason reason, ItemStack stack, Player player, CallbackInfoReturnable<AbstractMinecart> cir) {
+		AbstractMinecart cart = cir.getReturnValue();
 		if (cart == null || player == null || level.isClientSide()) return;
 		Headings.place(cart, player);
 	}

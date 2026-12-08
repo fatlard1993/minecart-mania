@@ -26,7 +26,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -36,6 +35,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 /**
  * Rails on walls and ceilings: which there are, how track joins from block to block whatever
  * it is laid on, and laying it.
@@ -56,16 +57,16 @@ public final class MountedRails {
 	public static final Map<String, MountedRailBlock> BLOCKS = new LinkedHashMap<>();
 
 	static {
-		kind("rail", Blocks.RAIL, false, SoundType.METAL, 0.7F);
-		kind("powered_rail", Blocks.POWERED_RAIL, true, SoundType.METAL, 0.7F);
-		kind("wooden_rail", Rails.WOODEN_RAIL, false, SoundType.WOOD, 0.5F);
-		kind("copper_powered_rail", Rails.COPPER_POWERED_RAIL, true, SoundType.COPPER, 0.7F);
-		kind("detector_rail", Blocks.DETECTOR_RAIL, true, SoundType.METAL, 0.7F);
-		kind("activator_rail", Blocks.ACTIVATOR_RAIL, true, SoundType.METAL, 0.7F);
+		kind("rail", Blocks.RAIL, false, BlockSoundSets.METAL, 0.7F);
+		kind("powered_rail", Blocks.POWERED_RAIL, true, BlockSoundSets.METAL, 0.7F);
+		kind("wooden_rail", Rails.WOODEN_RAIL, false, BlockSoundSets.WOOD, 0.5F);
+		kind("copper_powered_rail", Rails.COPPER_POWERED_RAIL, true, BlockSoundSets.COPPER, 0.7F);
+		kind("detector_rail", Blocks.DETECTOR_RAIL, true, BlockSoundSets.METAL, 0.7F);
+		kind("activator_rail", Blocks.ACTIVATOR_RAIL, true, BlockSoundSets.METAL, 0.7F);
 	}
 
 	/** {@code powered}: whether the floor rail lights up, by redstone or, for the detector, by a cart. */
-	private static void kind(String name, Block floor, boolean powered, SoundType sound, float strength) {
+	private static void kind(String name, Block floor, boolean powered, ResourceKey<BlockSoundSet> sound, float strength) {
 		CeilingRailBlock ceiling = powered
 			? new CeilingRailBlock.Powered(floor, properties("ceiling_" + name, sound, strength))
 			: new CeilingRailBlock(floor, properties("ceiling_" + name, sound, strength));
@@ -80,7 +81,7 @@ public final class MountedRails {
 		BLOCKS.put("wall_" + name, wall);
 	}
 
-	private static BlockBehaviour.Properties properties(String name, SoundType sound, float strength) {
+	private static BlockBehaviour.Properties properties(String name, ResourceKey<BlockSoundSet> sound, float strength) {
 		return BlockBehaviour.Properties.of()
 			.setId(ResourceKey.create(Registries.BLOCK, Main.id(name)))
 			.noCollision().strength(strength).sound(sound);
@@ -276,8 +277,8 @@ public final class MountedRails {
 		level.setBlock(at, laid, Block.UPDATE_ALL);
 		joinNeighbours(server, at);
 
-		SoundType sound = laid.getSoundType();
-		level.playSound(null, at, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
+		BlockSoundSet sound = laid.getSounds(level);
+		sound.placeSound().ifPresent(place -> level.playSound(null, at, place.value(), SoundSource.BLOCKS, (sound.volume() + 1) / 2, sound.pitch() * 0.8F));
 		level.gameEvent(player, GameEvent.BLOCK_PLACE, at);
 		stack.consume(1, player);
 		return InteractionResult.SUCCESS;
@@ -312,8 +313,8 @@ public final class MountedRails {
 		if (ends(laid, at).stream().noneMatch(theirs -> theirs.meets(end))) return null;
 		level.setBlock(at, laid, Block.UPDATE_ALL);
 		joinNeighbours(level, at);
-		SoundType sound = laid.getSoundType();
-		level.playSound(null, at, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
+		BlockSoundSet sound = laid.getSounds(level);
+		sound.placeSound().ifPresent(place -> level.playSound(null, at, place.value(), SoundSource.BLOCKS, (sound.volume() + 1) / 2, sound.pitch() * 0.8F));
 		level.gameEvent(null, GameEvent.BLOCK_PLACE, at);
 		return at;
 	}

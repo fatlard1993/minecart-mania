@@ -206,7 +206,7 @@ public final class ChainLinks {
 		addLink(cart, head.getUUID());
 		if (!player.isCreative()) held.shrink(1);
 		snap(head, cart);
-		server.playSound(null, cart.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.NEUTRAL, 1.0F, 0.9F);
+		server.playSound(null, cart.blockPosition(), SoundEvents.CHAIN.placeSound().orElseThrow().value(), SoundSource.NEUTRAL, 1.0F, 0.9F);
 		player.sendOverlayMessage(Component.literal("Carts chained"));
 		return InteractionResult.SUCCESS;
 	}

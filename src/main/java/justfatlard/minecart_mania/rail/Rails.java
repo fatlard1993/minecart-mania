@@ -10,10 +10,11 @@ import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PoweredRailBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 /**
  * The rails, and how fast each lets a cart go.
  *
@@ -32,18 +33,18 @@ public final class Rails {
 	public static final double COPPER_POWERED = 16.0;
 	public static final double GOLD_POWERED = 32.0;
 
-	public static final WoodenRailBlock WOODEN_RAIL = new WoodenRailBlock(rail("wooden_rail", SoundType.WOOD, 0.5F));
-	public static final CopperPoweredRailBlock COPPER_POWERED_RAIL = new CopperPoweredRailBlock(rail("copper_powered_rail", SoundType.COPPER, 0.7F));
-	public static final CrossRailBlock CROSS_RAIL = new CrossRailBlock(rail("cross_rail", SoundType.METAL, 0.7F));
-	public static final TeeRailBlock TEE_RAIL = new TeeRailBlock(rail("tee_rail", SoundType.METAL, 0.7F));
+	public static final WoodenRailBlock WOODEN_RAIL = new WoodenRailBlock(rail("wooden_rail", BlockSoundSets.WOOD, 0.5F));
+	public static final CopperPoweredRailBlock COPPER_POWERED_RAIL = new CopperPoweredRailBlock(rail("copper_powered_rail", BlockSoundSets.COPPER, 0.7F));
+	public static final CrossRailBlock CROSS_RAIL = new CrossRailBlock(rail("cross_rail", BlockSoundSets.METAL, 0.7F));
+	public static final TeeRailBlock TEE_RAIL = new TeeRailBlock(rail("tee_rail", BlockSoundSets.METAL, 0.7F));
 	public static final CurvedPoweredRailBlock CURVED_POWERED_RAIL =
-		new CurvedPoweredRailBlock((PoweredRailBlock) Blocks.POWERED_RAIL, rail("curved_powered_rail", SoundType.METAL, 0.7F));
+		new CurvedPoweredRailBlock((PoweredRailBlock) Blocks.POWERED_RAIL, rail("curved_powered_rail", BlockSoundSets.METAL, 0.7F));
 	public static final CurvedPoweredRailBlock CURVED_COPPER_POWERED_RAIL =
-		new CurvedPoweredRailBlock(COPPER_POWERED_RAIL, rail("curved_copper_powered_rail", SoundType.COPPER, 0.7F));
+		new CurvedPoweredRailBlock(COPPER_POWERED_RAIL, rail("curved_copper_powered_rail", BlockSoundSets.COPPER, 0.7F));
 	public static final CurvedDetectorRailBlock CURVED_DETECTOR_RAIL =
-		new CurvedDetectorRailBlock((BaseRailBlock) Blocks.DETECTOR_RAIL, rail("curved_detector_rail", SoundType.METAL, 0.7F));
+		new CurvedDetectorRailBlock((BaseRailBlock) Blocks.DETECTOR_RAIL, rail("curved_detector_rail", BlockSoundSets.METAL, 0.7F));
 	public static final CurvedPoweredRailBlock CURVED_ACTIVATOR_RAIL =
-		new CurvedPoweredRailBlock((BaseRailBlock) Blocks.ACTIVATOR_RAIL, rail("curved_activator_rail", SoundType.METAL, 0.7F));
+		new CurvedPoweredRailBlock((BaseRailBlock) Blocks.ACTIVATOR_RAIL, rail("curved_activator_rail", BlockSoundSets.METAL, 0.7F));
 	/** The curved form of each rail that only lies straight, by the rail. */
 	public static final Map<Block, CurvedPoweredRailBlock> CURVED = Map.of(
 		Blocks.POWERED_RAIL, CURVED_POWERED_RAIL,
@@ -60,7 +61,7 @@ public final class Rails {
 		CURVED_BY_NAME.put("curved_activator_rail", CURVED_ACTIVATOR_RAIL);
 	}
 
-	private static BlockBehaviour.Properties rail(String name, SoundType sound, float strength) {
+	private static BlockBehaviour.Properties rail(String name, ResourceKey<BlockSoundSet> sound, float strength) {
 		return BlockBehaviour.Properties.of()
 			.setId(ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Main.MOD_ID, name)))
 			.noCollision().strength(strength).sound(sound);
