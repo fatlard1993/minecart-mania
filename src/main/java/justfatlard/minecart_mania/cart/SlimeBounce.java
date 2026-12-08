@@ -94,6 +94,6 @@ public final class SlimeBounce {
 
 	private static void squelch(ServerLevel level, BlockPos pos, BlockState state, double speed) {
 		if (state.getBlock().getBounceRestitution() <= 0) return;
-		level.playSound(null, pos, state.getSoundType().getFallSound(), SoundSource.BLOCKS, (float) Math.min(1.0, 0.3 + speed), 1.0F);
+		state.getSounds(level).fallSound().ifPresent(sound -> level.playSound(null, pos, sound.value(), SoundSource.BLOCKS, (float) Math.min(1.0, 0.3 + speed), 1.0F));
 	}
 }

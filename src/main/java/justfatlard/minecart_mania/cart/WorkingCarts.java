@@ -19,8 +19,10 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.dispenser.BlockSource;
-import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
-import net.minecraft.core.dispenser.DispenseItemBehavior;
+import net.minecraft.core.dispenser.DispenseBehavior;
+import net.minecraft.core.dispenser.DropItemDispenseBehavior;
+import net.minecraft.core.dispenser.EquipSulfurCubeDispenseBehavior;
+import net.minecraft.core.dispenser.ShootProjectileDispenseBehavior;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +58,8 @@ import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
 
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.minecart.NewMinecartBehavior;
 /**
  * Carts that work as they roll: one that lays what it carries, one that throws it.
  *
@@ -794,9 +798,9 @@ public final class WorkingCarts {
 		ItemStack stack = chest.getItem(slot);
 		Direction out = Direction.getApproximateNearest(dir);
 		if (!stack.is(Items.TNT) && !(stack.getItem() instanceof ProjectileItem)) {
-			DispenseItemBehavior behavior = ((DispenseMethodAccess) Blocks.DISPENSER).minecartMania$dispenseMethod(level, stack);
-			if (behavior.getClass() != DefaultDispenseItemBehavior.class) {
-				dispenseAsBlock(level, chest, slot, out, behavior, rail);
+			List<DispenseBehavior> behaviors = ((DispenseMethodAccess) Blocks.DISPENSER).minecartMania$dispenseMethods(level, stack);
+			if (doesWork(behaviors)) {
+				dispenseAsBlock(level, chest, slot, out, behaviors, rail);
 				return;
 			}
 		}
@@ -814,7 +818,7 @@ public final class WorkingCarts {
 			level.playSound(null, tnt.getX(), tnt.getY(), tnt.getZ(), SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 1.0F, 1.0F);
 			puff(level, chest, out, LevelEvent.SOUND_DISPENSER_DISPENSE);
 		} else if (stack.getItem() instanceof ProjectileItem projectile) {
-			ProjectileItem.DispenseConfig config = projectile.createDispenseConfig();
+			ShootProjectileDispenseBehavior config = shootingOf(((DispenseMethodAccess) Blocks.DISPENSER).minecartMania$dispenseMethods(level, stack));
 			Vec3 motion = chest.getDeltaMovement();
 			Projectile.spawnProjectile(projectile.asProjectile(level, from, stack, out), level, stack, shot -> {
 				projectile.shoot(shot, out.getStepX(), out.getStepY(), out.getStepZ(), config.power(), config.uncertainty());
@@ -823,7 +827,11 @@ public final class WorkingCarts {
 				// the crew this shot was fired past
 				for (AbstractMinecart cart : trainOf(level, chest)) shot.addTag(TAG_TRAIN + cart.getUUID());
 			});
-			puff(level, chest, out, config.overrideDispenseEvent().orElse(LevelEvent.SOUND_DISPENSER_PROJECTILE_LAUNCH));
+			ShootProjectileDispenseBehavior.DispenseSound sound = config.sound().orElse(LAUNCH_SOUND);
+			Vec3 mouth = Vec3.atCenterOf(chest.blockPosition()).relative(out, 0.5);
+			level.playSound(null, mouth.x, mouth.y, mouth.z, sound.sound(), SoundSource.BLOCKS,
+				sound.volume().sample(level.getRandom()), sound.pitch().sample(level.getRandom()));
+			level.levelEvent(LevelEvent.PARTICLES_SHOOT_SMOKE, chest.blockPosition(), out.get3DDataValue());
 		} else {
 			ItemEntity thrown = new ItemEntity(level, from.x, from.y, from.z, stack.copyWithCount(1));
 			thrown.setDeltaMovement(velocity);
@@ -832,6 +840,29 @@ public final class WorkingCarts {
 		}
 		stack.shrink(1);
 		chest.setChanged();
+	}
+
+	/** A dispenser's own launch sound, for a projectile whose dispense behaviour names none. */
+	private static final ShootProjectileDispenseBehavior.DispenseSound LAUNCH_SOUND =
+		new ShootProjectileDispenseBehavior.DispenseSound(SoundEvents.DISPENSER_LAUNCH, 1.0F, 1.2F);
+
+	/**
+	 * Whether a dispenser does real work with an item (a bucket, bone meal, shears) rather than
+	 * only spitting it out: anything in its behaviours beyond the plain drop counts.
+	 */
+	private static boolean doesWork(List<DispenseBehavior> behaviors) {
+		for (DispenseBehavior behavior : behaviors) {
+			if (!(behavior instanceof DropItemDispenseBehavior) && !(behavior instanceof EquipSulfurCubeDispenseBehavior)) return true;
+		}
+		return false;
+	}
+
+	/** How a dispenser shoots a projectile item: its first shooting behaviour, or the plain one. */
+	private static ShootProjectileDispenseBehavior shootingOf(List<DispenseBehavior> behaviors) {
+		for (DispenseBehavior behavior : behaviors) {
+			if (behavior instanceof ShootProjectileDispenseBehavior shoot) return shoot;
+		}
+		return ShootProjectileDispenseBehavior.DEFAULT;
 	}
 
 	/** The click and puff of smoke a dispenser gives as it works, out of the side it works to. */
@@ -846,10 +877,10 @@ public final class WorkingCarts {
 	 * the cart's rail and facing out. What the work hands back - the empty bucket, the bottle -
 	 * lands in a dispenser's slots, and from there goes back into the cart.
 	 */
-	private static void dispenseAsBlock(ServerLevel level, MinecartChest chest, int slot, Direction out, DispenseItemBehavior behavior, BlockPos at) {
+	private static void dispenseAsBlock(ServerLevel level, MinecartChest chest, int slot, Direction out, List<DispenseBehavior> behaviors, BlockPos at) {
 		BlockState facing = Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, out);
 		DispenserBlockEntity slots = new DispenserBlockEntity(at, facing);
-		chest.setItem(slot, behavior.dispense(new BlockSource(level, at, facing, slots), chest.getItem(slot)));
+		chest.setItem(slot, DispenseBehavior.dispense(behaviors, new BlockSource(level, at, facing, slots), chest.getItem(slot)));
 		for (int i = 0; i < slots.getContainerSize(); i++) {
 			ItemStack back = HopperBlockEntity.addItem(null, chest, slots.removeItemNoUpdate(i), null);
 			if (!back.isEmpty()) level.addFreshEntity(new ItemEntity(level, chest.getX(), chest.getY() + 0.5, chest.getZ(), back));
@@ -879,8 +910,16 @@ public final class WorkingCarts {
 			Vec3 at = justfatlard.minecart_mania.rail.MountedRails.isMounted(track)
 				? SurfaceRide.restingSpot(track, pos)
 				: new Vec3(pos.getX() + 0.5, pos.getY() + 0.0625, pos.getZ() + 0.5);
-			MinecartChest cart = AbstractMinecart.createMinecart(server, at.x, at.y, at.z,
-				EntityTypes.CHEST_MINECART, EntitySpawnReason.SPAWN_ITEM_USE, stack, context.getPlayer());
+			// AbstractMinecart.createMinecart reads the cart's type off the stack, which this item
+			// does not carry: its steps, for a chest cart
+			MinecartChest cart = EntityTypes.CHEST_MINECART.create(server, EntitySpawnReason.SPAWN_ITEM_USE);
+			if (cart == null) return InteractionResult.FAIL;
+			cart.setInitialPos(at.x, at.y, at.z);
+			EntityType.<MinecartChest>createDefaultStackConfig(server, stack, context.getPlayer()).apply(cart);
+			if (cart.getBehavior() instanceof NewMinecartBehavior rails) {
+				BlockPos railPos = cart.getCurrentBlockPosOrRailBelow();
+				rails.adjustToRails(railPos, server.getBlockState(railPos), true);
+			}
 			cart.setAttached(WORK, new Work(kind, Side.FRONT, kind == Kind.DROPPER ? 1 : 4, Trigger.DISTANCE));
 			cart.setCustomDisplayBlockState(Optional.of(dressing(kind)));
 			cart.setDisplayOffset(8);
