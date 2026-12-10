@@ -24,6 +24,13 @@ public final class RailPins {
 	private static final AttachmentType<List<Long>> PINS = AttachmentRegistry.createPersistent(
 		Identifier.fromNamespaceAndPath(Main.MOD_ID, "rail_pins"), Codec.LONG.listOf());
 
+	/**
+	 * Loads the class, which is what registers {@link #PINS}. It must happen at init: a world reads
+	 * its attachments as it opens, long before a rail is next touched, and drops any it does not
+	 * know, so every pin was forgotten at each restart.
+	 */
+	public static void init() {}
+
 	public static boolean isPinned(ServerLevel level, BlockPos pos) {
 		List<Long> pins = level.getAttached(PINS);
 		if (pins == null || !pins.contains(pos.asLong())) return false;

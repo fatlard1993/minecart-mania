@@ -103,6 +103,8 @@ public class Main implements ModInitializer {
 		// The mod's own assets, and the vanilla rail models it redraws in three dimensions.
 		PandoricalApi.content().registerModAssets(MOD_ID);
 
+		// Its attachment must be registered before a world opens and reads its pins back.
+		justfatlard.minecart_mania.rail.RailPins.init();
 		RailCycling.register();
 		MountedRails.register();
 		justfatlard.minecart_mania.cart.SurfaceRide.register();
