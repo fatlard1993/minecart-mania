@@ -17,7 +17,7 @@ Everything runs on the game's new minecart movement, which this mod switches on 
 | Wooden rail | planks | 8 m/s, vanilla's |
 | Rail | iron | 12 m/s |
 | Copper powered rail | waxed copper | 16 m/s, with power |
-| Powered rail | gold | 32 m/s, with power |
+| Powered rail | gold | 24 m/s, with power |
 
 Detector rails, activator rails, the crossing and the junction are iron and run at iron's pace. Powered rails still need redstone to push; without it they brake, as gold does. Gold and copper powered rail laid end to end are one line, so power carries from one onto the other; an activator rail stays a line of its own.
 
