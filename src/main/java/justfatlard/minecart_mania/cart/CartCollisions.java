@@ -39,11 +39,14 @@ public final class CartCollisions {
 		// Nor anyone riding in its own train: chained carts run close and pass through each other
 		// at the corners, and a cart at speed struck the rider of the cart next to it, a pig
 		// riding a gold-rail train round a loop killed by the cart behind it.
-		Set<Entity> train = ChainLinks.linksOf(cart).isEmpty() ? Set.of() : new HashSet<>(ChainLinks.trainOf(level, cart));
 		List<LivingEntity> struck = level.getEntitiesOfClass(LivingEntity.class, sweep,
-			e -> e.getVehicle() != cart && !e.isPassengerOfSameVehicle(cart) && e.isAlive()
-				&& !(e.isPassenger() && train.contains(e.getRootVehicle())));
+			e -> e.getVehicle() != cart && !e.isPassengerOfSameVehicle(cart) && e.isAlive());
 		if (struck.isEmpty()) return;
+		if (!ChainLinks.linksOf(cart).isEmpty() && struck.stream().anyMatch(Entity::isPassenger)) {
+			Set<Entity> train = new HashSet<>(ChainLinks.trainOf(level, cart));
+			struck.removeIf(e -> e.isPassenger() && train.contains(e.getRootVehicle()));
+			if (struck.isEmpty()) return;
+		}
 
 		Vec3 heading = mounted ? before.normalize() : before.horizontal().normalize();
 		float damage = (float) ((speed - HURTS_FROM) * DAMAGE_PER_MPS);
