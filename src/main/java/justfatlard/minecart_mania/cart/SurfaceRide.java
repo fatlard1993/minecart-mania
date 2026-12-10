@@ -82,16 +82,19 @@ public final class SurfaceRide {
 	}
 
 	/**
-	 * Which way along the track a furnace cart pushes. Where its push points along the track at
-	 * all, that; up a wall it points across the floor, which is no way, so it keeps the way it
-	 * had. A cart just taken on with neither pushes the way it is going, or uphill from a
-	 * standstill: at rest on a climb it has already picked up a tick of gravity, and taking that
-	 * for the way it was going drove it down the wall.
+	 * Which way along the track a furnace cart pushes. Once on the track, the way it was already
+	 * pushing: its floor push is the way it pushed when it got on, and along a loop's ceiling,
+	 * which runs back over the way in, that points against the train, so read afresh each tick
+	 * it turned the push round there and the cart came off the far wall pushing back into the
+	 * loop. Just taken on, its floor push where that points along the track at all; up a wall
+	 * it points across the floor, which is no way, so then the way it is going, or uphill from
+	 * a standstill: at rest on a climb it has already picked up a tick of gravity, and taking
+	 * that for the way it was going drove it down the wall.
 	 */
 	private static int pushSense(MinecartFurnace furnace, Vec3 tangent, int had) {
+		if (had != 0) return had;
 		double along = furnace.push.dot(tangent);
 		if (Math.abs(along) > 0.3) return along > 0 ? 1 : -1;
-		if (had != 0) return had;
 		double moving = furnace.getDeltaMovement().dot(tangent);
 		if (Math.abs(moving) > furnace.getGravity() + 0.01) return moving < 0 ? -1 : 1;
 		return tangent.y < 0 ? -1 : 1;
