@@ -48,6 +48,9 @@ public final class RiderViewRides implements FabricClientGameTest {
 				for (int dx = -5; dx <= -1; dx++) set(level, curve.offset(dx, 0, 0), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.EAST_WEST));
 				set(level, curve, Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_WEST));
 				for (int dz = -8; dz <= -1; dz++) set(level, curve.offset(0, 0, dz), Blocks.RAIL.defaultBlockState().setValue(net.minecraft.world.level.block.RailBlock.SHAPE, RailShape.NORTH_SOUTH));
+				// A buffer at the end: the ride outlasts the track, and run off its end the cart fell twelve
+				// blocks, which on 26.4 kills its rider, so the loop rides after it had no one aboard
+				set(level, curve.offset(0, 0, -9), Blocks.STONE.defaultBlockState());
 				ride(level, session, Vec3.atBottomCenterOf(curve.offset(-4, 0, 0)), new Vec3(0.4, 0, 0), -90F);
 				return 0;
 			});
