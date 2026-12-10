@@ -33,7 +33,8 @@
 			"justfatlard.minecart_mania.gametest.DispenserCartWork",
 			"justfatlard.minecart_mania.gametest.RedstoneCarts",
 			"justfatlard.minecart_mania.gametest.DropperFeeds",
-			"justfatlard.minecart_mania.gametest.MountedTrackPictured"
+			"justfatlard.minecart_mania.gametest.MountedTrackPictured",
+			"justfatlard.minecart_mania.gametest.StandInsSoundAlike"
 		]
 	},
 	"depends": {
