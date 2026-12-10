@@ -412,7 +412,11 @@ public final class Jumps {
 			double headway = flight.reach() - before;
 			if (!flight.hasLanded()) {
 				if ((lead.isOnRails() || SurfaceRide.isRiding(lead)) && flight.path.size() > 1) flight.landed = flight.path.size() - 1;
-				else flight.speed = headway;
+				// The tick it takes off the first cart flies only what its move along the rail left,
+				// so that tick's headway is part of a tick and not its pace: taken for the pace, it
+				// held the carts still on the track nearly still for a tick, and a train run up a ramp
+				// at gold rail's 24 m/s came off it with the first two carts 2.85 apart
+				else flight.speed = flight.path.size() == 2 ? Math.max(headway, lead.getDeltaMovement().length()) : headway;
 			}
 			for (Map.Entry<UUID, Double> joined : flight.joining.entrySet()) {
 				// Never further back than its chain's length from the cart ahead: off the end of
