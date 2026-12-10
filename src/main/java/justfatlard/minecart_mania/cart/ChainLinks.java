@@ -267,7 +267,14 @@ public final class ChainLinks {
 		Vec3 track = SurfaceRide.tangentOf(cart);
 		if (track == null) {
 			Vec3 moving = cart.getDeltaMovement();
-			if (!cart.isOnRails() || moving.lengthSqr() < 1.0E-6) return dir;
+			// Off its rails the chain drags a cart along, never up: pulled along the line to a cart
+			// lower down a slope behind it, the train's speed came out forward and up, and a cart
+			// just off the top of a climb onto a ledge rose a block and a half into the air
+			if (!cart.isOnRails()) {
+				Vec3 level = dir.horizontal();
+				return level.lengthSqr() < 1.0E-8 ? Vec3.ZERO : level.normalize();
+			}
+			if (moving.lengthSqr() < 1.0E-6) return dir;
 			track = moving.normalize();
 		}
 		double lean = track.dot(dir);
