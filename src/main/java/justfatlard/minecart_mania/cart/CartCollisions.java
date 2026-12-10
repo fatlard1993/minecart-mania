@@ -43,7 +43,7 @@ public final class CartCollisions {
 			e -> e.getVehicle() != cart && !e.isPassengerOfSameVehicle(cart) && e.isAlive());
 		if (struck.isEmpty()) return;
 		if (!ChainLinks.linksOf(cart).isEmpty() && struck.stream().anyMatch(Entity::isPassenger)) {
-			Set<Entity> train = new HashSet<>(ChainLinks.trainOf(level, cart));
+			Set<Entity> train = new HashSet<>(ChainLinks.membersThisTick(level, cart));
 			struck.removeIf(e -> e.isPassenger() && train.contains(e.getRootVehicle()));
 			if (struck.isEmpty()) return;
 		}

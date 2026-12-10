@@ -97,6 +97,7 @@ public final class ChainLinks {
 	public static void register() {
 		UseEntityCallback.EVENT.register(ChainLinks::onUse);
 		ServerTickEvents.END_SERVER_TICK.register(ChainLinks::tickLeashes);
+		ServerTickEvents.START_SERVER_TICK.register(server -> trainsThisTick.clear());
 		ServerTickEvents.START_LEVEL_TICK.register(ChainLinks::pullTrains);
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof AbstractMinecart cart) ChainVisual.forget(cart.getUUID());
@@ -104,6 +105,7 @@ public final class ChainLinks {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			pending.clear();
 			chained.clear();
+			trainsThisTick.clear();
 			ChainVisual.clear();
 		});
 	}
@@ -152,6 +154,7 @@ public final class ChainLinks {
 		if (old == null) return List.of();
 		cart.removeAttached(PARTNER);
 		cart.setAttached(LINKS, List.of(old));
+		trainsThisTick.clear();
 		return List.of(old);
 	}
 
@@ -163,6 +166,7 @@ public final class ChainLinks {
 		List<UUID> links = new ArrayList<>(linksOf(cart));
 		if (!links.contains(other)) links.add(other);
 		cart.setAttached(LINKS, List.copyOf(links));
+		trainsThisTick.clear();
 	}
 
 	private static void dropLink(AbstractMinecart cart, UUID other) {
@@ -170,6 +174,7 @@ public final class ChainLinks {
 		links.remove(other);
 		if (links.isEmpty()) cart.removeAttached(LINKS);
 		else cart.setAttached(LINKS, List.copyOf(links));
+		trainsThisTick.clear();
 	}
 
 	private static InteractionResult onUse(Player player, Level level, InteractionHand hand, Entity target, EntityHitResult hit) {
@@ -455,9 +460,34 @@ public final class ChainLinks {
 		// The train's flight, not the cart's: a train going over a jump is worked by pullInFlight
 		// and never reaches pull's brake, so a rider still on the track behind the jump is braked
 		// on their own, or not at all
-		List<AbstractMinecart> train = train(level, cart);
+		List<AbstractMinecart> train = membersThisTick(level, cart);
 		return train.size() > 1 && Jumps.flightOf(train) == null;
 	}
+
+	/**
+	 * Every cart in this cart's train, walked once a tick and shared by the whole train. The walk is
+	 * a lookup per cart, and a furnace cart's speed cap asks for it at every rail it crosses, so asked
+	 * afresh it cost a train its length squared each tick. The order is whichever end the first
+	 * asker found, so this answers who is in the train, never which way it runs: {@link #trainOf}
+	 * walks it in order. A changed link drops every train walked this tick, and a cart gone from the
+	 * world since sends its train to be walked again.
+	 */
+	static List<AbstractMinecart> membersThisTick(ServerLevel level, AbstractMinecart cart) {
+		long now = level.getGameTime();
+		Walked had = trainsThisTick.get(cart.getUUID());
+		if (had != null && had.level() == level && had.tick() == now && had.train().stream().allMatch(Entity::isAlive)) {
+			return had.train();
+		}
+		List<AbstractMinecart> train = List.copyOf(train(level, cart));
+		Walked walked = new Walked(level, now, train);
+		for (AbstractMinecart member : train) trainsThisTick.put(member.getUUID(), walked);
+		trainsThisTick.put(cart.getUUID(), walked);
+		return train;
+	}
+
+	private record Walked(ServerLevel level, long tick, List<AbstractMinecart> train) {}
+
+	private static final Map<UUID, Walked> trainsThisTick = new ConcurrentHashMap<>();
 
 	/**
 	 * Which way the chain runs from cart {@code i} to cart {@code j}, the next along the train:
