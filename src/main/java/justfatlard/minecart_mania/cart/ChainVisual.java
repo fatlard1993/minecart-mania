@@ -109,10 +109,10 @@ final class ChainVisual {
 	private static void show(String id, Entity head, Vec3 from, Vec3 to, double distance) {
 		Vec3 gap = to.subtract(from);
 		Vec3 middle = from.add(gap.scale(0.5));
-		boolean upright = Math.abs(gap.y) > gap.horizontalDistance();
-		Shape want = new Shape(Math.max(1, (int) Math.ceil(distance) - 1), upright ? Direction.Axis.Y : Direction.Axis.X);
+		Shape have = shown.get(id);
+		Shape want = shapeFor(have, gap, distance);
 		StructurePose pose;
-		if (upright) {
+		if (want.axis() == Direction.Axis.Y) {
 			pose = new StructurePose(middle.x - 0.5, middle.y - want.links() / 2.0, middle.z - 0.5, 0.0F);
 		} else {
 			float yaw = (float) Math.toDegrees(Math.atan2(gap.z, gap.x));
@@ -120,7 +120,6 @@ final class ChainVisual {
 			Vec3 start = middle.subtract(new Vec3(Math.cos(rad), 0, Math.sin(rad)).scale(want.links() / 2.0));
 			pose = new StructurePose(start.x + 0.5 * Math.sin(rad), middle.y - 0.5, start.z - 0.5 * Math.cos(rad), yaw);
 		}
-		Shape have = shown.get(id);
 		if (have == null || !have.equals(want)) {
 			if (have != null) PandoricalApi.structures().despawn(id);
 			PandoricalApi.structures().spawn(head, id, links(want), pose);
@@ -131,6 +130,29 @@ final class ChainVisual {
 			if (hidden.remove(id)) PandoricalApi.structures().setVisible(id, true);
 		}
 	}
+
+	/**
+	 * How many links, and which way they lie. A new shape is a despawn and a spawn, so the shape
+	 * already shown is held until the gap is clearly past where the next one starts: a chain riding
+	 * at a whole number of blocks, or round the slant of a bend onto a wall, was rebuilt every tick
+	 * it wobbled across the line, and flickered.
+	 */
+	private static Shape shapeFor(Shape have, Vec3 gap, double distance) {
+		double steep = Math.abs(gap.y) / Math.max(gap.horizontalDistance(), 1.0E-9);
+		boolean wasUpright = have != null && have.axis() == Direction.Axis.Y;
+		boolean upright = have == null ? steep > 1.0 : steep > (wasUpright ? 1.0 / TURN_MARGIN : TURN_MARGIN);
+		int links = Math.max(1, (int) Math.ceil(distance) - 1);
+		if (have != null && Math.abs(links - have.links()) == 1
+				&& distance > have.links() - LENGTH_MARGIN && distance <= have.links() + 1 + LENGTH_MARGIN) {
+			links = have.links();
+		}
+		return new Shape(links, upright ? Direction.Axis.Y : Direction.Axis.X);
+	}
+
+	/** How far past a whole block the gap must go before the chain gains or loses a link. */
+	private static final double LENGTH_MARGIN = 0.25;
+	/** How much steeper than level, or shallower than upright, before the chain turns. */
+	private static final double TURN_MARGIN = 1.25;
 
 	private static String leashId(UUID cart) {
 		return Main.MOD_ID + ":leash/" + cart;
