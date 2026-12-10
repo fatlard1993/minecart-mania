@@ -179,9 +179,14 @@ public final class WorkingCarts {
 	private static final String TAG_TRAIN = Main.MOD_ID + ":train=";
 	private static final int LOB_FUSE = 20;
 
-	public static final Map<String, Item> ITEMS = Map.of(
-		"dropper_minecart", new WorkingCartItem(Kind.DROPPER, "dropper_minecart"),
-		"dispenser_minecart", new WorkingCartItem(Kind.DISPENSER, "dispenser_minecart"));
+	/** In the order they are listed beside vanilla's carts: Map.of iterates in a different order every run. */
+	public static final Map<String, Item> ITEMS;
+	static {
+		Map<String, Item> items = new java.util.LinkedHashMap<>();
+		items.put("dropper_minecart", new WorkingCartItem(Kind.DROPPER, "dropper_minecart"));
+		items.put("dispenser_minecart", new WorkingCartItem(Kind.DISPENSER, "dispenser_minecart"));
+		ITEMS = java.util.Collections.unmodifiableMap(items);
+	}
 
 	public static boolean isCartItem(Item item) {
 		return ITEMS.containsValue(item);
