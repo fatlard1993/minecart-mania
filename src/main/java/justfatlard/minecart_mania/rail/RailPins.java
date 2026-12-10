@@ -3,6 +3,10 @@ package justfatlard.minecart_mania.rail;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import justfatlard.minecart_mania.Main;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -31,9 +35,18 @@ public final class RailPins {
 	 */
 	public static void init() {}
 
+	/**
+	 * The saved list as a set, built the first time a world is asked. Every rail that reshapes asks,
+	 * and a scan of the list made that cost grow with every rail ever shaped by hand in the world.
+	 */
+	private static final Map<ServerLevel, LongSet> lookup = new WeakHashMap<>();
+
+	private static synchronized LongSet lookup(ServerLevel level) {
+		return lookup.computeIfAbsent(level, l -> new LongOpenHashSet(l.getAttachedOrElse(PINS, List.of())));
+	}
+
 	public static boolean isPinned(ServerLevel level, BlockPos pos) {
-		List<Long> pins = level.getAttached(PINS);
-		if (pins == null || !pins.contains(pos.asLong())) return false;
+		if (!lookup(level).contains(pos.asLong())) return false;
 		if (!MountedRails.isTrack(level.getBlockState(pos))) {
 			unpin(level, pos);
 			return false;
@@ -42,13 +55,16 @@ public final class RailPins {
 	}
 
 	public static void pin(ServerLevel level, BlockPos pos) {
+		if (!lookup(level).add(pos.asLong())) return;
 		List<Long> pins = new ArrayList<>(level.getAttachedOrElse(PINS, List.of()));
-		if (!pins.contains(pos.asLong())) pins.add(pos.asLong());
+		pins.add(pos.asLong());
 		level.setAttached(PINS, pins);
 	}
 
 	public static void unpin(ServerLevel level, BlockPos pos) {
+		if (!lookup(level).remove(pos.asLong())) return;
 		List<Long> pins = new ArrayList<>(level.getAttachedOrElse(PINS, List.of()));
-		if (pins.remove(Long.valueOf(pos.asLong()))) level.setAttached(PINS, pins);
+		pins.remove(Long.valueOf(pos.asLong()));
+		level.setAttached(PINS, pins);
 	}
 }
