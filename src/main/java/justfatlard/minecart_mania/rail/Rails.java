@@ -31,7 +31,7 @@ public final class Rails {
 	public static final double WOOD = 8.0;
 	public static final double IRON = 12.0;
 	public static final double COPPER_POWERED = 16.0;
-	public static final double GOLD_POWERED = 32.0;
+	public static final double GOLD_POWERED = 24.0;
 
 	public static final WoodenRailBlock WOODEN_RAIL = new WoodenRailBlock(rail("wooden_rail", BlockSoundSets.WOOD, 0.5F));
 	public static final CopperPoweredRailBlock COPPER_POWERED_RAIL = new CopperPoweredRailBlock(rail("copper_powered_rail", BlockSoundSets.COPPER, 0.7F));
