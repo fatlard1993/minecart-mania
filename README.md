@@ -94,6 +94,20 @@ What it is not: it bores once per charge, so another twenty-eight blocks is anot
 
 A floor rail holds a player up, floating or not: a flat one is two pixels of deck, a sloped one a ramp of eight steps, so a bridge of rail is a bridge you can walk across and a trestle is a thing you can stand on to build the next span. Only players: carts, mobs and dropped items pass through rails exactly as they do in vanilla, so nothing about how a cart rides changes. This needs Pandorical on the client, because a client has to predict the same floor the server holds you up with.
 
+## The mason will teach you
+
+With [Village Quests](https://github.com/fatlard1993/village-quests) installed, a mason takes apprentices: seven lessons on what this mod changed that the game never mentions. Most are things you build near the mason, who comes and looks:
+
+1. Six copper powered rails, and why: the rail sets the pace.
+2. A rail sneak-clicked with an empty hand until it points where you want, and stays.
+3. A rail on a wall or a ceiling.
+4. Two carts chained into a train, and the handbrake.
+5. A furnace cart with fuel in its slot, and its throttle.
+6. A dropper cart full of rails, laying its own track.
+7. A tunnel bored by a train of TNT carts.
+
+The lessons are spaced by days, the mason keeps nothing, and finishing gets you a stack of copper powered rail for the next line.
+
 ## Pandorical
 
 Minecart Mania registers its rails and carts through Pandorical's content sync, turns carts on wall and ceiling track through it, draws the chain through it, takes the handbrake key from it, builds the furnace and working cart panels with it, and tells it rails are solid. **Pandorical is required on the server.**

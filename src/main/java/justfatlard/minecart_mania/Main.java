@@ -117,6 +117,11 @@ public class Main implements ModInitializer {
 		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("block-tip")) {
 			justfatlard.minecart_mania.integration.WorkingCartTips.register();
 		}
+		// Isolated in its own class and only reached from here: it refers to Village Quests types
+		// directly, so it must not load without that mod.
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("village-quests-justfatlard")) {
+			justfatlard.minecart_mania.integration.MasonLessons.register();
+		}
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			Handbrake.forget(handler.getPlayer().getUUID());
 			FurnaceControls.forgetPlayer(handler.getPlayer().getUUID());
