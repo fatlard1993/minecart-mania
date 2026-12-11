@@ -15,3 +15,12 @@ the iron rail turned to plank, the copper powered rail is the gold one turned to
 crossing is a rail laid over a rail. `generate_models.py` writes the three-dimensional rail templates, the
 diagonal chords, and every model and blockstate. `generate_icon.py` makes the icon. All three
 are deterministic; re-run them after a Minecraft version bump.
+
+## The station
+
+`generate_station.py` writes the five village station templates into
+`data/minecart-mania-justfatlard/structure/`, byte for byte the same on every run; the blocks it
+prints are what `integration/Station.materials` asks the builders for, roughly. `Station` registers
+them with Village Builder by reflection, all in one limit group so a village builds one, and the
+`StationInVillages` gametest puts each up through Village Builder's own placement and pulls its
+lever. The game tests load `../village-builder`'s jar, so build it first.

@@ -122,6 +122,7 @@ public class Main implements ModInitializer {
 		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("village-quests-justfatlard")) {
 			justfatlard.minecart_mania.integration.MasonLessons.register();
 		}
+		justfatlard.minecart_mania.integration.Station.register();
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			Handbrake.forget(handler.getPlayer().getUUID());
 			FurnaceControls.forgetPlayer(handler.getPlayer().getUUID());

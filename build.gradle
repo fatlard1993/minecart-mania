@@ -88,3 +88,25 @@ jar {
 
 // Smoke and full gametests, configured once for the whole suite in Pandorical.
 apply from: file("../pandorical/gametest.gradle")
+
+// The station test puts the station up through Village Builder itself, so the game tests load it;
+// the mod still only suggests it. Resolved by the version village-builder declares: build/libs
+// keeps old jars, and a test compiled against a stale one tests the wrong API.
+dependencies {
+	def villageBuilderProperties = file("../village-builder/gradle.properties")
+	if (!villageBuilderProperties.exists()) {
+		throw new GradleException("../village-builder is not checked out beside this mod - the game tests" +
+			" build a station through it. Clone github.com/fatlard1993/village-builder next to this one.")
+	}
+	def villageBuilderVersion = new Properties().with {
+		villageBuilderProperties.withInputStream { load(it) }
+		getProperty("mod_version").trim()
+	}
+	def villageBuilderJar = file("../village-builder/build/libs/village-builder-${villageBuilderVersion}.jar")
+	if (!villageBuilderJar.exists()) {
+		throw new GradleException("village-builder ${villageBuilderVersion} is not built. Run `mc-build village-builder`" +
+			" (or ./gradlew build in ../village-builder) first - the game tests load it.")
+	}
+	gametestCompileOnly files(villageBuilderJar)
+	gametestRuntimeOnly files(villageBuilderJar)
+}
