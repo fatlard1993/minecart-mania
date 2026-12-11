@@ -24,3 +24,10 @@ prints are what `integration/Station.materials` asks the builders for, roughly. 
 them with Village Builder by reflection, all in one limit group so a village builds one, and the
 `StationInVillages` gametest puts each up through Village Builder's own placement and pulls its
 lever. The game tests load `../village-builder`'s jar, so build it first.
+
+## The mason's lessons
+
+With Village Quests loaded, `integration/MasonLessons` registers the mason's seven railway lessons
+through its `LessonApi`, compiled against `../village-quests` as a subproject. Lessons 2 to 6 look
+at what is built within 8 blocks of the player as they talk, never loading a chunk; the last checks
+the Cut and Cover advancement. `MasonTeaches` covers the registration and the checks.
