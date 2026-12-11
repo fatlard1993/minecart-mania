@@ -108,6 +108,10 @@ With [Village Quests](https://github.com/fatlard1993/village-quests) installed, 
 
 The lessons are spaced by days, the mason keeps nothing, and finishing gets you a stack of copper powered rail for the next line.
 
+## A station in the village
+
+With [Village Builder](https://github.com/fatlard1993/village-builder) installed, a village that wants work can build a railway station, one at most, in its own wood and stone: a covered platform beside a short line of rail, open at both ends for you to carry on. In the middle of the line is a copper powered rail with a lever on the platform: off, it brakes a cart to a stop at the platform; on, it speeds a moving one on its way. At the back are benches, a chest of railway stores, and the stonecutter where the village's mason works.
+
 ## Pandorical
 
 Minecart Mania registers its rails and carts through Pandorical's content sync, turns carts on wall and ceiling track through it, draws the chain through it, takes the handbrake key from it, builds the furnace and working cart panels with it, and tells it rails are solid. **Pandorical is required on the server.**
