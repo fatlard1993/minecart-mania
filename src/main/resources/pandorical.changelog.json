@@ -3,6 +3,10 @@
     "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
   ],
   "versions": {
+    "1.3.7": [
+      "With Village Quests, a mason teaches the railway in seven short lessons, from copper rail and track up a wall to chained trains and a tunnel-boring train.",
+      "With Village Builder, a village can build a railway station: a covered platform by a line of rail, a lever-worked copper brake rail, railway stores and the mason's stonecutter."
+    ],
     "1.3.6": [
       "Rails shaped by hand stay as they were set across a server restart, instead of reshaping themselves to the next track laid beside them.",
       "Gold powered rail tops out at 24 m/s instead of 32, so the speeds climb in even steps, 8, 12, 16, 24, and a gold line no longer outruns the chunks loading ahead of it.",
