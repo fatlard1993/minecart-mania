@@ -201,7 +201,7 @@ public final class ChainLinks {
 			if (first != null && !first.equals(cart.getUUID())) ChainVisual.removeLeash(first);
 			pending.put(player.getUUID(), cart.getUUID());
 			player.sendOverlayMessage(Component.translatableWithFallback("minecart-mania-justfatlard.chain.held",
-				"Chain held to this cart - click the next, or lead it"));
+				"Chain held to this cart: click the next, or lead it"));
 			return InteractionResult.SUCCESS;
 		}
 
