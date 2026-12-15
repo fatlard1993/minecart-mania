@@ -8,7 +8,8 @@
     "justfatlard"
   ],
   "contact": {
-    "sources": "https://github.com/fatlard1993/minecart-mania"
+    "sources": "https://github.com/fatlard1993/minecart-mania",
+    "issues": "https://github.com/fatlard1993/minecart-mania/issues"
   },
   "license": "MIT",
   "icon": "assets/minecart-mania-justfatlard/icon.png",
