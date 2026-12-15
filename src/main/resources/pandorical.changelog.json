@@ -36,7 +36,6 @@
       "A cart coming down off a wall onto a floor rail carries on along it by the rest of that tick's travel, instead of stopping at the rail's end for the tick: two chained carts coming off on the same tick landed on the very same spot and stayed there.",
       "Two chained carts on the very same spot are pushed apart along the way the train runs there, where before the chain had no line between them to push along and they stayed together for good.",
       "A chained train at speed no longer hurts whoever rides in its own carts: the cart behind struck the rider of the cart ahead where they ran close at a corner, and a pig riding round a loop was killed.",
-      "The readme says a cart takes a bend between floor, wall and ceiling at the pace it came in at, alone or in a train.",
       "A handbrake pulled in a chained train brakes the whole train as hard as it brakes a cart on its own, where the train used to share out what the one cart lost and a train of four stopped a quarter as hard.",
       "A rider on the track behind a train's jump still brakes: the train is braked with the train only when the train is not over a jump, as the chain works it.",
       "A cart rolling off a floor rail onto the bend up a wall goes only as far that tick as its roll along the floor left it, where it went its whole speed again on the bend and leapt ahead of the cart chained behind it.",
