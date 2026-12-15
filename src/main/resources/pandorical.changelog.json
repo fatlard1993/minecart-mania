@@ -44,8 +44,7 @@
       "A fast cart coming off a wall stops its carry-on at an unlit powered rail, a stop it would otherwise run through unbraked, and steps on through a lit one.",
       "A furnace cart in a chained train drives the whole train as it drives itself alone, its engine and throttle worked once on the train's speed, where they slowed and capped the furnace cart alone and the carts around it ran into it.",
       "A detector rail laid round a corner curves and meets wall and ceiling track like the other rails, since vanilla's detector places itself without the shared rail placing the shaping hung off, so it was always left straight.",
-      "A chained train going over a jump keeps a chain's length between its carts the whole way: each cart that leaves the end rides between a gap and its chain's length behind the cart ahead, measured from where the lead actually is once every cart has moved this tick, and carried front to back; the first cart flies only what is left of its move after reaching the end. A cart used to join where the reach recorded at the start of the tick put it, about a block back, so RampJumps' chained train came down with two carts 0.08 apart.",
-      "Builds against Fabric API 0.168.0 and Loader 0.20.1, the suite's pin."
+      "A chained train going over a jump keeps a chain's length between its carts the whole way: each cart that leaves the end rides between a gap and its chain's length behind the cart ahead, measured from where the lead actually is once every cart has moved this tick, and carried front to back; the first cart flies only what is left of its move after reaching the end. A cart used to join where the reach recorded at the start of the tick put it, about a block back, so RampJumps' chained train came down with two carts 0.08 apart."
     ],
     "1.3.1": [
       "Wall track turns round an inside corner onto the next wall, in every rail kind, and carts and chained trains ride round it.",
@@ -88,18 +87,12 @@
       "On Pandorical clients carts on wall and ceiling track are drawn upside down or on end with their riders, and a rider's view turns too unless switched off in Pandorical's settings.",
       "The handbrake works on wall and ceiling track, a furnace cart pushes itself up a wall at full throttle, and dropper and dispenser carts wait for the floor to work."
     ],
-    "1.1.11": [
-      "Describes itself in one short line of what it adds."
-    ],
     "1.1.10": [
       "A chain between carts shows again after its carts' chunk reloads, and a held chain only tells watchers when it is shown or put away.",
       "A broken cart, a player leaving with a cart panel open, and a closed world leave nothing of theirs behind in the server's memory."
     ],
     "1.1.9": [
       "A demo to play in PvP Dimensions' onboarding."
-    ],
-    "1.1.8": [
-      "Drop changelog notes for changes nothing in the game shows."
     ],
     "1.1.4": [
       "An advancement for the first real tunnel bored with a train of TNT carts."
