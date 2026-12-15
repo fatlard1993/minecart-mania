@@ -28,6 +28,10 @@
     "java": ">=25",
     "pandorical": ">=15.40.0"
   },
+  "conflicts": {
+    "linkart": "*",
+    "minecarttweaks": "*"
+  },
   "suggests": {
     "block-tip": "*",
     "village-quests-justfatlard": "*",

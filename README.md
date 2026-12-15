@@ -145,6 +145,10 @@ Minecart Mania registers its rails and carts through Pandorical's content sync, 
 
 Everything runs on the game's new minecart movement, which this mod switches on for every world. That is the only physics that can go past eight metres a second.
 
+### Mods that do the same job
+
+Linkart links carts together, and Cammie's Minecart Tweaks changes their speed and links them too. Each is listed as a conflict in this mod's manifest, so the loader says so at startup.
+
 ### Development
 
 Installing and the art pipeline are in [DEVELOPMENT.md](DEVELOPMENT.md).
