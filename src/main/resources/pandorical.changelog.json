@@ -1,7 +1,8 @@
 {
   "overview": [
-    "The railway made worth building: faster track that switches itself, a handbrake for the rider, carts chained into trains, and working carts that lay track and dig."
+    "Vanilla's railway is one speed and one bend. Here the rail sets the pace, track runs up walls and over ceilings into loops, carts chain into trains, and working carts lay track and bore tunnels."
   ],
+  "group": "Getting around",
   "versions": {
     "1.3.7": [
       "With Village Quests, a mason teaches the railway in seven short lessons, from copper rail and track up a wall to chained trains and a tunnel-boring train.",
