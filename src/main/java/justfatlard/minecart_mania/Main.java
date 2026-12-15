@@ -62,7 +62,8 @@ public class Main implements ModInitializer {
 			Block block = entry.getValue();
 			Registry.register(BuiltInRegistries.BLOCK, id(name), block);
 			BlockItem item = new BlockItem(block, new Item.Properties()
-				.setId(ResourceKey.create(Registries.ITEM, id(name))));
+				.setId(ResourceKey.create(Registries.ITEM, id(name)))
+				.useBlockDescriptionPrefix());
 			Registry.register(BuiltInRegistries.ITEM, id(name), item);
 			// What vanilla's own registration does for a block item and Registry.register does
 			// not: without it the block answers asItem() with air and pick-block gives nothing.
