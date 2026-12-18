@@ -4,7 +4,7 @@
 
 The railway made worth building: faster track that switches itself, a handbrake, chained carts, carts that lay track and dig, and a TNT cart that bores a tunnel.
 
-## What This Mod Does
+## What this mod does
 
 Vanilla's railway is one speed, one bend, and carts that do nothing but carry. This puts the speed in the track, gives the rider a lever, lets carts be coupled into trains, and turns three of the working carts into tools.
 
@@ -58,7 +58,7 @@ How fast, and where it goes:
 
 **Recipes give twice vanilla's count**: thirty-two rails, twelve each of powered, detector and activator rails, two carts. Wooden rails are thirty-two from planks around a stick; copper powered rails are twelve from waxed copper blocks around a stick and redstone. The crossing is four rails around an iron ingot; the junction is three rails over an ingot over a rail; each makes two.
 
-## Wall And Ceiling Track
+## Wall and ceiling track
 
 ![Track from the floor up a wall and back under a ceiling, a cart hanging from it with a rider, and track along a wall turning up it](screenshots/mounted-track-side.png)
 
@@ -98,7 +98,7 @@ A cart with a chain held to it and nothing on the other end is on a leash: walk 
 
 **Arrows.** An arrow lies flat over every furnace cart and working cart: the furnace's points the way it pushes, a dropper's or dispenser's the way it lays or throws, so a train reads at a glance. A cart set down by a player faces the way they are looking, along the rail.
 
-**The working carts** are a dropper or a dispenser put together with a minecart on the crafting grid, and are set on a rail like any cart. The panel sets the side, front, back, left or right, and how often, every one to sixty-four blocks of travel, counted by where the cart stands and not by speed, so a parked cart jostled by its chain stays put. A new dropper cart works forward every block, a new dispenser cart forward every four. With block-tip installed, its tip names them as what they are rather than as chest carts.
+**The working carts** are a dropper or a dispenser put together with a minecart on the crafting grid, and are set on a rail like any cart. The panel sets the side, front, back, left or right, and how often, every one to sixty-four blocks of travel, counted by where the cart stands and not by speed, so a parked cart jostled by its chain stays put. A new dropper cart works forward every block, a new dispenser cart forward every four. With [Block Tip](https://github.com/fatlard1993/block-tip) installed, its tip names them as what they are rather than as chest carts.
 
 **The dropper cart** lays what it carries. A dropper in a cart holds twenty-seven slots and, every so many blocks of travel, places one of the first thing in them to its front, back, left or right; a thing that is not a block is dropped there instead. Forward is the interesting one: rails laid one block ahead of a moving cart are a track that builds itself; a torch to the left every eight blocks is a lit tunnel. Laid rail keeps its line: a level run spans a drop, a falling run keeps falling, a climb goes on while there is ground to climb and levels off onto the plateau when there is not, and a wall ahead with room over it starts one. Track already there is driven over, not built on, a curve underfoot followed round, and a rail cart anywhere in a train looks past the carts ahead of it, up to eight blocks, for where the line ends. Right-click it for the slots and the controls; sneak-click for the bare chest. Break it and it comes back as itself.
 
@@ -110,7 +110,7 @@ A cart with a chain held to it and nothing on the other end is on a leash: walk 
 
 **Carts come apart.** Any cart with a block in it splits on the crafting grid: the block is the result and the bare cart comes back as the crafting remainder, the way a bucket does. That covers the chest, furnace, hopper and TNT carts and both working carts.
 
-## A Boring Rig
+## A boring rig
 
 A train that drives a lit tunnel through stone and lays its own line along it. From the front:
 
@@ -123,11 +123,11 @@ Chain them in that order, lay a short run of iron rail up to the face, and make 
 
 What it is not: it bores once per charge, so another twenty-eight blocks is another four TNT carts brought up and the train backed off for a run at the face. It works on floor track only, and on the level: the bore runs straight ahead of the rail it was lit on. Every block it takes is dropped on the floor of the bore and stays there unless you bring a hopper cart or something else that gathers it. A furnace cart burns fuel four times as fast on notch four, so keep its slot stocked on a long drive. A train that reaches the face slowly lights fewer of its carts and bores a shorter, narrower tunnel. A dispenser cart lobbing TNT is no substitute for the charge: it clears a block of rock a throw, above rail level only, and a train that stalls against the face stops counting its distance and never throws again.
 
-## Standing On Rails
+## Standing on rails
 
 A floor rail holds a player up, floating or not: a flat one is two pixels of deck, a sloped one a ramp of eight steps, so a bridge of rail is a bridge you can walk across and a trestle is a thing you can stand on to build the next span. Only players: carts, mobs and dropped items pass through rails exactly as they do in vanilla, so nothing about how a cart rides changes.
 
-## The Mason Will Teach You
+## The mason will teach you
 
 With [Village Quests](https://github.com/fatlard1993/village-quests) installed, a mason takes apprentices: seven lessons on what this mod changed that the game never mentions. Most are things you build near the mason, who comes and looks:
 
@@ -139,9 +139,9 @@ With [Village Quests](https://github.com/fatlard1993/village-quests) installed, 
 6. A dropper cart full of rails, laying its own track.
 7. A tunnel bored by a train of TNT carts.
 
-The lessons are spaced by days, the mason keeps nothing, and finishing gets you a stack of copper powered rail for the next line.
+The lessons are spaced by days, the mason keeps nothing, and finishing gets you twelve copper powered rails for the next line.
 
-## A Station In The Village
+## A station in the village
 
 With [Village Builder](https://github.com/fatlard1993/village-builder) installed, a village that wants work can build a railway station, one at most, in its own wood and stone: a covered platform beside a short line of rail, open at both ends for you to carry on. In the middle of the line is a copper powered rail with a lever on the platform: off, it brakes a cart to a stop at the platform; on, it speeds a moving one on its way. At the back are benches, a chest of railway stores, and the stonecutter where the village's mason works.
 
@@ -149,9 +149,9 @@ With [Village Builder](https://github.com/fatlard1993/village-builder) installed
 
 ### Pandorical
 
-Minecart Mania registers its rails and carts through Pandorical's content sync, turns carts on wall and ceiling track through it, draws the chain through it, takes the handbrake key from it, builds the furnace and working cart panels with it, and tells it rails are solid. **Pandorical is required on the server.**
+Minecart Mania needs [Fabric API](https://modrinth.com/mod/fabric-api) and **[Pandorical](https://github.com/fatlard1993/pandorical) on the server**.
 
-**The Pandorical mod must be installed client-side** for the rails and carts to look like themselves, for the handbrake and the chain. Without it the mod still works server-side: rails run at their speeds, junctions switch, carts dig and lay and hurt, but a vanilla client sees untextured rails, an iron cart, and has no brake. It sees the carts upright wherever they are, though the arrows over the furnace and working carts are item displays it draws too. Standing on rails needs Pandorical on the client, because a client has to predict the same floor the server holds you up with.
+**Players need Pandorical on their client too.** The rails and carts are blocks and items of the mod's own, and a game without Pandorical cannot join a server that has them. Pandorical is also what draws them, the handbrake and the chain, and what lets a client stand on rails, since it has to predict the same floor the server holds you up with.
 
 Everything runs on the game's new minecart movement, which this mod switches on for every world. That is the only physics that can go past eight metres a second.
 
