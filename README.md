@@ -1,6 +1,6 @@
 # Minecart Mania
 
-<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/minecart-mania"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/minecart-mania"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Get it on ender index"></a>
 
 The railway made worth building: faster track that switches itself, a handbrake, chained carts, carts that lay track and dig, and a TNT cart that bores a tunnel.
 
