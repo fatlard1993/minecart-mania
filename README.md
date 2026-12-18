@@ -4,6 +4,8 @@
 
 The railway made worth building: faster track that switches itself, a handbrake, chained carts, carts that lay track and dig, and a TNT cart that bores a tunnel.
 
+![Track from the floor up a wall and back under a ceiling, a cart hanging from it with a rider, and track along a wall turning up it](screenshots/mounted-track-side.jpg)
+
 ## What this mod does
 
 Vanilla's railway is one speed, one bend, and carts that do nothing but carry. This puts the speed in the track, gives the rider a lever, lets carts be coupled into trains, and turns three of the working carts into tools.
@@ -59,8 +61,6 @@ How fast, and where it goes:
 **Recipes give twice vanilla's count**: thirty-two rails, twelve each of powered, detector and activator rails, two carts. Wooden rails are thirty-two from planks around a stick; copper powered rails are twelve from waxed copper blocks around a stick and redstone. The crossing is four rails around an iron ingot; the junction is three rails over an ingot over a rail; each makes two.
 
 ## Wall and ceiling track
-
-![Track from the floor up a wall and back under a ceiling, a cart hanging from it with a rider, and track along a wall turning up it](screenshots/mounted-track-side.png)
 
 **A rail held against a wall goes on the wall.** Looking up or down as you place it, it climbs; looking level, it runs along the wall. Held against the underside of a block it hangs from the ceiling, in any shape a floor rail takes. Held against another rail it is a floor rail as before, so a bridge still builds out from its last span.
 
