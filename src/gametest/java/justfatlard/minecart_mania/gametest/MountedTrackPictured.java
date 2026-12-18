@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -20,10 +21,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.file.Path;
+
 /**
  * Wall and ceiling track as a Pandorical client draws it: a run up from the floor, up the wall
  * and back under a ceiling, and beside it a line along the wall that turns up it and along
- * again. Taken with {@code -Ppictures}; without, it builds the scene and stops.
+ * again. Taken with {@code -Ppictures}; without, it builds the scene and stops. The side view is
+ * the readme's; the rest stay in build/run/clientGameTest/screenshots, to look over a change by.
  */
 public final class MountedTrackPictured implements FabricClientGameTest {
 
@@ -41,13 +45,13 @@ public final class MountedTrackPictured implements FabricClientGameTest {
 			server.runOnServer(s -> build(s.overworld(), base));
 			context.waitTicks(40);
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(7, 1.5, 8), Vec3.atBottomCenterOf(base).add(2, 2, 1));
-			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "mounted-track").toAbsolutePath());
+			System.out.println("[minecart-mania test] picture " + take(context, connection, "mounted-track").toAbsolutePath());
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(-5, 1, 2.5), Vec3.atBottomCenterOf(base).add(0, 2, 1.5));
 			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "mounted-track-side").toAbsolutePath());
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(-3.5, 1.2, 2.5), Vec3.atBottomCenterOf(base).add(0, 2.4, 2.5));
-			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "mounted-track-hanging").toAbsolutePath());
+			System.out.println("[minecart-mania test] picture " + take(context, connection, "mounted-track-hanging").toAbsolutePath());
 			Pictures.look(server, Vec3.atBottomCenterOf(base).add(9.5, 1.6, 5.5), Vec3.atBottomCenterOf(base).add(9.5, 0, 2));
-			System.out.println("[minecart-mania test] picture " + Pictures.shoot(context, connection, "detector-activator").toAbsolutePath());
+			System.out.println("[minecart-mania test] picture " + take(context, connection, "detector-activator").toAbsolutePath());
 		}
 	}
 
@@ -110,5 +114,13 @@ public final class MountedTrackPictured implements FabricClientGameTest {
 
 	private static BlockState wall(WallRailBlock block, WallTrack track) {
 		return block.defaultBlockState().setValue(WallRailBlock.FACING, Direction.NORTH).setValue(WallRailBlock.TRACK, track);
+	}
+
+	/** Settled and taken, but left in the run folder: for looking over a change, not for the readme. */
+	private static Path take(ClientGameTestContext context, TestServerConnection connection, String name) {
+		Pictures.settle(context, connection);
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+		context.waitTick();
+		return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(Pictures.WIDTH, Pictures.HEIGHT).disableCounterPrefix());
 	}
 }
