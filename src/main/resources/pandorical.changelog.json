@@ -4,6 +4,9 @@
   ],
   "group": "Getting around",
   "versions": {
+    "1.3.10": [
+      "The readme shows the mod at work in pictures that each earn their place, cropped to their subject and no heavier than a readme needs."
+    ],
     "1.3.8": [
       "Names the mods that do the same job as conflicts, so the loader says so at startup, and the readme says why.",
       "The wooden, copper powered, crossing and junction rails are named in the inventory, instead of showing their raw keys in a world of your own."
