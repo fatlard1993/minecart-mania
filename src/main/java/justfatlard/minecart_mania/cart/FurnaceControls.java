@@ -60,6 +60,12 @@ public final class FurnaceControls {
 	public static final String SCREEN = Main.MOD_ID + ":furnace";
 	/** Who has which cart's controls open; the press comes back with only the player. */
 	private static final Map<UUID, UUID> open = new ConcurrentHashMap<>();
+	/**
+	 * The id each player's open panel was given, which a redraw is addressed to: the client matches
+	 * a redraw by id, not type. Minted fresh per open, so a close the client sends for a panel it
+	 * has already replaced matches nothing and leaves the new one be.
+	 */
+	private static final Map<UUID, String> screenIds = new ConcurrentHashMap<>();
 	/** The tick each cart last saw a powered activator rail, so one rail throws the switch once. */
 	private static final Map<UUID, Long> activated = new ConcurrentHashMap<>();
 
@@ -116,6 +122,7 @@ public final class FurnaceControls {
 		screens.onClose(SCREEN, player -> {
 			open.remove(player.getUUID());
 			slots.remove(player.getUUID());
+			screenIds.remove(player.getUUID());
 		});
 	}
 
@@ -233,7 +240,7 @@ public final class FurnaceControls {
 		for (Map.Entry<UUID, UUID> watching : open.entrySet()) {
 			if (!watching.getValue().equals(cart.getUUID())) continue;
 			if (!(level.getServer().getPlayerList().getPlayer(watching.getKey()) instanceof ServerPlayer player)) continue;
-			PandoricalApi.screens().update(player, SCREEN, List.of(
+			redraw(player, List.of(
 				new ComponentUpdate("flame", flameProps(flameHeight(cart))),
 				new ComponentUpdate("fuel", Map.of("text", fireText(cart))),
 				new ComponentUpdate("heading", Map.of("text", headingText(cart)))));
@@ -263,19 +270,16 @@ public final class FurnaceControls {
 		updates.add(new ComponentUpdate("toggle", Map.of(
 			ComponentType.PROP_LABEL, s.on() ? "Running" : "Stopped",
 			ComponentType.PROP_STYLE, s.on() ? "accepted" : "default")));
-		PandoricalApi.screens().update(player, SCREEN, updates);
+		redraw(player, updates);
 	}
 
 	/** The controls: four notches, the reverser, the switch, and a slot for the fire. */
 	public static void openScreen(ServerPlayer player, MinecartFurnace cart) {
-		open.put(player.getUUID(), cart.getUUID());
 		Settings s = of(cart);
 		int width = 176;
 		int packY = 100;
 		int height = packY + 3 * 18 + 4 + 18 + 8;
-		// The id is what the client matches a redraw against, and the builder mints its own
-		// unless told; addressed by type, every press was applied and never drawn.
-		ScreenBuilder screen = new ScreenBuilder(SCREEN).id(SCREEN).container(1, true).size(width, height).pauseGame(false);
+		ScreenBuilder screen = new ScreenBuilder(SCREEN).container(1, true).size(width, height).pauseGame(false);
 		screen.panel("bg", 0, 0, width, height, Map.of("border", "beveled"));
 		screen.text("title", 8, 6, Map.of("text", "Furnace Cart", "color", "#404040"));
 		screen.text("throttle", 8, 22, Map.of("text", "Speed", "color", "#404040"));
@@ -306,8 +310,10 @@ public final class FurnaceControls {
 		screen.inventoryGrid("pack", 8, packY, 3, 9, 1);
 		screen.inventoryGrid("hotbar", 8, packY + 3 * 18 + 4, 1, 9, 28);
 		FuelSlot slot = new FuelSlot(cart);
-		slots.put(player.getUUID(), slot);
 		PandoricalApi.screens().openContainer(player, screen.build(), slot, java.util.Set.of());
+		slots.put(player.getUUID(), slot);
+		open.put(player.getUUID(), cart.getUUID());
+		screenIds.put(player.getUUID(), screen.screenId());
 	}
 
 	/** Once a tick, server side, after vanilla's own push: the fire, the throttle and the switch. */
@@ -376,11 +382,13 @@ public final class FurnaceControls {
 	public static void forgetPlayer(UUID player) {
 		open.remove(player);
 		slots.remove(player);
+		screenIds.remove(player);
 	}
 
 	public static void clear() {
 		open.clear();
 		slots.clear();
+		screenIds.clear();
 		activated.clear();
 	}
 
@@ -393,5 +401,10 @@ public final class FurnaceControls {
 		if (!powered || (last != null && now - last < 10)) return;
 		Settings s = of(furnace);
 		set(furnace, new Settings(s.level(), !s.on(), s.reversed()));
+	}
+
+	private static void redraw(ServerPlayer player, List<ComponentUpdate> updates) {
+		String id = screenIds.get(player.getUUID());
+		if (id != null) PandoricalApi.screens().update(player, id, updates);
 	}
 }

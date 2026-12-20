@@ -154,6 +154,12 @@ public final class WorkingCarts {
 	public static final String SCREEN = Main.MOD_ID + ":working_cart";
 	private static final Map<UUID, UUID> open = new ConcurrentHashMap<>();
 	/**
+	 * The id each player's open controls were given, which a redraw is addressed to: the client
+	 * matches a redraw by id, not type. Minted fresh per open, so a close the client sends for
+	 * controls it has already replaced matches nothing and leaves the new ones be.
+	 */
+	private static final Map<UUID, String> screenIds = new ConcurrentHashMap<>();
+	/**
 	 * Where each cart last acted, or first rolled into; not worth saving.
 	 *
 	 * <p>"Every so many blocks" is counted as how far the cart now stands from that block, not
@@ -237,7 +243,10 @@ public final class WorkingCarts {
 		}
 		screens.onAction(SCREEN, "less", (player, data) -> with(player, w -> w.withInterval(w.interval() - 1)));
 		screens.onAction(SCREEN, "more", (player, data) -> with(player, w -> w.withInterval(w.interval() + 1)));
-		screens.onClose(SCREEN, player -> open.remove(player.getUUID()));
+		screens.onClose(SCREEN, player -> {
+			open.remove(player.getUUID());
+			screenIds.remove(player.getUUID());
+		});
 	}
 
 	private static void with(ServerPlayer player, java.util.function.UnaryOperator<Work> change) {
@@ -276,22 +285,20 @@ public final class WorkingCarts {
 		updates.add(new ComponentUpdate("interval", Map.of("text", whenText(work))));
 		updates.add(new ComponentUpdate("less", Map.of(ComponentType.PROP_VISIBLE, String.valueOf(counting))));
 		updates.add(new ComponentUpdate("more", Map.of(ComponentType.PROP_VISIBLE, String.valueOf(counting))));
-		PandoricalApi.screens().update(player, SCREEN, updates);
+		String id = screenIds.get(player.getUUID());
+		if (id != null) PandoricalApi.screens().update(player, id, updates);
 	}
 
 	/** The cart's twenty-seven slots, with the controls above them. */
 	public static void openScreen(ServerPlayer player, MinecartChest cart) {
 		Work work = workOf(cart);
 		if (work == null) return;
-		open.put(player.getUUID(), cart.getUUID());
 
 		int width = 176;
 		int chestY = 82;
 		int packY = chestY + 3 * 18 + 16;
 		int height = packY + 3 * 18 + 4 + 18 + 8;
-		// The id is what the client matches a redraw against, and the builder mints its own
-		// unless told; addressed by type, every press was applied and never drawn.
-		ScreenBuilder screen = new ScreenBuilder(SCREEN).id(SCREEN).container(27, true).size(width, height).pauseGame(false);
+		ScreenBuilder screen = new ScreenBuilder(SCREEN).container(27, true).size(width, height).pauseGame(false);
 		screen.panel("bg", 0, 0, width, height, Map.of("border", "beveled"));
 		screen.text("title", 8, 6, Map.of("text", work.kind() == Kind.DROPPER ? "Dropper Cart" : "Dispenser Cart", "color", "#404040"));
 
@@ -320,6 +327,8 @@ public final class WorkingCarts {
 		screen.inventoryGrid("pack", 8, packY, 3, 9, 27);
 		screen.inventoryGrid("hotbar", 8, packY + 3 * 18 + 4, 1, 9, 54);
 		PandoricalApi.screens().openContainer(player, screen.build(), cart, java.util.Set.of());
+		open.put(player.getUUID(), cart.getUUID());
+		screenIds.put(player.getUUID(), screen.screenId());
 	}
 
 	private static String whenText(Work work) {
@@ -343,10 +352,12 @@ public final class WorkingCarts {
 	/** A player who leaves with the controls open never sends their close. */
 	public static void forgetPlayer(UUID player) {
 		open.remove(player);
+		screenIds.remove(player);
 	}
 
 	public static void clear() {
 		open.clear();
+		screenIds.clear();
 		lastActed.clear();
 		lastForward.clear();
 		poweredAt.clear();
