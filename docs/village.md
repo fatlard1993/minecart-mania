@@ -17,3 +17,5 @@ The lessons are spaced by days, the mason keeps nothing, and finishing gets you 
 ## A station in the village
 
 With [Village Builder](https://github.com/fatlard1993/village-builder) installed, a village that wants work can build a railway station, one at most, in its own wood and stone: a covered platform beside a short line of rail, open at both ends for you to carry on. In the middle of the line is a copper powered rail with a lever on the platform: off, it brakes a cart to a stop at the platform; on, it speeds a moving one on its way. At the back are benches, a chest of railway stores, and the stonecutter where the village's mason works.
+
+![A plains village's railway station: a covered oak platform beside a short line of rail on a stone bed, an empty cart waiting at the platform, the mason by the stonecutter and the chest of stores at the back](../screenshots/station.jpg)

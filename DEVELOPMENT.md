@@ -23,7 +23,9 @@ are deterministic; re-run them after a Minecraft version bump.
 prints are what `integration/Station.materials` asks the builders for, roughly. `Station` registers
 them with Village Builder by reflection, all in one limit group so a village builds one, and the
 `StationInVillages` gametest puts each up through Village Builder's own placement and pulls its
-lever. The game tests load `../village-builder`'s jar, so build it first.
+lever. The game tests load `../village-builder`'s jar, so build it first. With `-Ppictures`,
+`StationShowcase` takes the village page's picture, `screenshots/station`: the plains station in a
+seeded world, a cart at the platform and the mason on it, cropped with `mc-shots --crop 600,250,1320,790`.
 
 ## The mason's lessons
 
