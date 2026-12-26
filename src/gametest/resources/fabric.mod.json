@@ -8,6 +8,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-client-gametest": [
+			"justfatlard.minecart_mania.gametest.ArrowsStay",
 			"justfatlard.minecart_mania.gametest.RailPinsRegisteredAtStart",
 			"justfatlard.minecart_mania.gametest.SmokeTest",
 			"justfatlard.minecart_mania.gametest.MasonTeaches",

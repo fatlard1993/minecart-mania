@@ -1,14 +1,18 @@
 package justfatlard.minecart_mania.cart;
 
 import com.mojang.math.Transformation;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import justfatlard.minecart_mania.Main;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
@@ -36,6 +40,8 @@ public final class DirectionMarkers {
 
 	private static final Map<UUID, Display.ItemDisplay> markers = new ConcurrentHashMap<>();
 	private static final Map<UUID, Direction> shown = new ConcurrentHashMap<>();
+	/** Read back from disk since the last tick. */
+	private static final List<Entity> strays = new ArrayList<>();
 
 	private static final float SCALE = 0.45F;
 	/** How far over the cart's own origin the arrow lies: just above the rim. */
@@ -48,7 +54,13 @@ public final class DirectionMarkers {
 
 	public static void register() {
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-			if (entity instanceof Display.ItemDisplay && entity.entityTags().contains(TAG)) entity.discard();
+			if (entity instanceof Display.ItemDisplay marker && marker.entityTags().contains(TAG) && !markers.containsValue(marker)) strays.add(marker);
+		});
+		// Never as it loads: the game goes on to tick one taken out by then, for as long as it runs.
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (strays.isEmpty()) return;
+			strays.forEach(Entity::discard);
+			strays.clear();
 		});
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof AbstractMinecart cart) drop(cart);
@@ -73,10 +85,11 @@ public final class DirectionMarkers {
 
 		Display.ItemDisplay marker = markers.get(cart.getUUID());
 		if (marker == null || marker.isRemoved() || marker.level() != level) {
-			marker = spawn(level, cart, dir);
-			markers.put(cart.getUUID(), marker);
+			spawn(level, cart, dir);
 			shown.put(cart.getUUID(), dir);
-		} else if (shown.get(cart.getUUID()) != dir) {
+			return;
+		}
+		if (shown.get(cart.getUUID()) != dir) {
 			marker.setTransformation(pose(dir));
 			shown.put(cart.getUUID(), dir);
 		}
@@ -88,6 +101,7 @@ public final class DirectionMarkers {
 	public static void clear() {
 		markers.clear();
 		shown.clear();
+		strays.clear();
 	}
 
 	/** The arrow goes with the cart. */
@@ -97,7 +111,7 @@ public final class DirectionMarkers {
 		if (marker != null) marker.discard();
 	}
 
-	private static Display.ItemDisplay spawn(ServerLevel level, AbstractMinecart cart, Direction dir) {
+	private static void spawn(ServerLevel level, AbstractMinecart cart, Direction dir) {
 		Display.ItemDisplay marker = new Display.ItemDisplay(EntityTypes.ITEM_DISPLAY, level);
 		marker.setPos(cart.getX(), cart.getY(), cart.getZ());
 		marker.getSlot(0).set(new ItemStack(Items.ARROW));
@@ -107,9 +121,10 @@ public final class DirectionMarkers {
 		marker.setTransformationInterpolationDuration(3);
 		marker.setTransformation(pose(dir));
 		marker.addTag(TAG);
+		// Known before it loads, or it is taken for a stray.
+		markers.put(cart.getUUID(), marker);
 		level.addFreshEntity(marker);
 		marker.startRiding(cart, true, true);
-		return marker;
 	}
 
 	/** Face up over the cart, tip to the direction. */
