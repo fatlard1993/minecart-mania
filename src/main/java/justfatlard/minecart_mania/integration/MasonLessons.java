@@ -125,20 +125,21 @@ public final class MasonLessons {
 			lessons(),
 			new LessonApi.Openings(
 				LessonApi.lines(
-					"{former} is gone. They had you building railways, and half a railway is only a long way to walk. ",
-					"You were {former}'s student, for the rails. I'd not have stepped in while they were about. Since they aren't: ",
-					"*brushes stone dust off their apron* You learned rails off {former}. I know about how far they got you. "),
+					"{former} has died, and I'm sorry. They were teaching you to build railways, and I can teach you the rest. ",
+					"I know {former} was teaching you about railways. I can carry on now that they've died. ",
+					"You were {former}'s student. I'll start from where they stopped. "),
 				LessonApi.lines(
-					"There's another lesson when you want it. Bring a cart. Bring two.",
-					"*looking at a block of stone like it owes them something* Next one's ready. It'll keep. Stone does.",
-					"I've the next one for you, when you've a day for laying track."),
+					"I've got your next railway lesson ready. Ask me for work when you want it.",
+					"I can teach you something else about minecarts. Ask me for work when you're ready.",
+					"There's another railway lesson for you. Ask me for work whenever you like."),
 				LessonApi.lines(
-					"{former} is gone. There's track of theirs out past the fields that still runs, and nobody to say where to.",
-					"You'll have heard about {former}. They were teaching you the railway, weren't they."),
+					"{former} has died. They were teaching you about railways, weren't they? I can teach you the rest if you "
+						+ "ask me for work.",
+					"I heard about {former}. I know railways too, so ask me for work if you want to finish your lessons."),
 				LessonApi.lines(
-					"*hears a cart go by fast* Gold under that, or copper. Somebody taught you that track sets the pace.",
-					"You've never once asked me why your rail curves the wrong way. That means you know to click it.",
-					"{mentor} taught you rails, didn't they. They always start people on copper.")),
+					"You know how to build a fast railway! Somebody taught you well.",
+					"I hear you can run a rail up a wall and across the ceiling. I love those!",
+					"{mentor} taught you about railways, didn't they? They're a good teacher.")),
 			new LessonApi.Hooks() {
 				/** Track is laid where it is needed and carts are ridden. A mason only looks. */
 				@Override
@@ -156,9 +157,8 @@ public final class MasonLessons {
 					ItemStack rails = ours("copper_powered_rail") == null ? new ItemStack(Items.POWERED_RAIL, 12)
 						: new ItemStack(ours("copper_powered_rail"), 12);
 					teacher.give(rails);
-					teacher.says("For your next line. The fast stretch always runs out first.");
-					teacher.laterInTheVillage("Somewhere under the hills there is a low rumble, a long way off, and then a cart "
-						+ "comes out of a tunnel that was not there last week.", 0);
+					teacher.says("Here are 12 rails for your next railway. You've earned them!");
+					teacher.laterInTheVillage("I heard you finished all the railway lessons. Well done!", 0);
 				}
 			}));
 	}
@@ -166,81 +166,84 @@ public final class MasonLessons {
 	private static List<LessonApi.Lesson> lessons() {
 		return List.of(
 			new LessonApi.Lesson(
-				"Every cart in the world goes the same plodding speed, and everybody blames the cart. It isn't the cart. It's the "
-					+ "rail. Bring me six copper powered rails. Waxed copper blocks round a stick and some redstone.",
-				"show {name} six copper powered rails",
-				"Wood 8, iron 12, copper 16, gold 24. The rail sets the pace.",
-				"*runs a thumb along one* Copper. Sixteen blocks a second, with power. Wooden rail is eight, iron is twelve, and gold "
-					+ "is twenty-four. A cart goes as fast as the rail under it lets it.",
-				"Copper and gold laid end to end are one line, so the power runs from one into the other. And powered rail with no "
-					+ "redstone on it is a brake, so a station is just a stretch you switch off.",
+				"If your minecart is slow, use a better rail. Would you show me 6 copper powered rails? You make them from "
+					+ "waxed copper blocks, a stick and some redstone.",
+				"show {name} 6 copper powered rails",
+				"Well done! You can keep those.",
+				"The rail decides how fast the cart goes. Wooden rails go up to 8 blocks a second, iron 12, copper 16 and gold "
+					+ "24. Copper and gold ones need redstone power.",
+				"You can join copper and gold powered rails together, and the power runs from one to the other. A powered rail "
+					+ "with no power stops the cart, so you can use one to make a station.",
 				Items.POWERED_RAIL, COPPER_POWERED_RAILS, 6),
 
 			new LessonApi.Lesson(
-				"You've had a rail curve the wrong way, haven't you. Toward the wrong neighbour, every time. Lay a rail here by me, "
-					+ "then sneak and click it with an empty hand until it points where you want.",
-				"lay a rail near {name} and sneak-click it with an empty hand to set its shape",
-				"Sneak and click a rail, empty-handed, to choose its shape.",
-				"*nods at it* There. It steps through every shape that meets a rail at both ends, and the one you stop on stays put. "
-					+ "The next rail laid beside it can't bend it back.",
-				"That works on powered, detector and activator rails too, and here those can go round a corner. A curved powered rail "
-					+ "still pushes. A rail with redstone on it belongs to the redstone, though. Leave that one alone.",
+				"Sometimes a rail curves the wrong way when you put it down. You can fix that. Put down a rail near me, then "
+					+ "sneak and right-click it with an empty hand until it points the way you want.",
+				"put down a rail near {name}, then sneak and right-click it with an empty hand to turn it",
+				"Well done, that's how you turn a rail.",
+				"Each click turns the rail another way. It stays how you leave it, even if you put more rails next to it.",
+				"You can turn powered, detector and activator rails too, and they can even go around corners. It doesn't work "
+					+ "on a rail that's being powered by redstone, so switch it off first.",
 				Items.RAIL, PINNED_RAIL, 6),
 
 			new LessonApi.Lesson(
-				"Now something nobody believes until they see it. Hold a rail against a wall, near me, and place it. Look up as you do. "
-					+ "Then come and tell me what happened.",
+				"Did you know rails can go on walls? Hold a rail, look up or down at a wall near me, and put it on. You can "
+					+ "put one on a ceiling as well. Tell me when you've done it.",
 				"put a rail on a wall or a ceiling near {name}",
-				"Rail on a wall climbs it. Rail under a block hangs from it.",
-				"*squints up at it* On the wall. Look up or down as you place it and it climbs. Look level and it runs along. Hold one "
-					+ "under a block and it hangs from the ceiling, and a cart rides it upside down without falling off.",
-				"Floor, wall, ceiling and back down the far wall is a loop, if you come in fast. And rails stand on nothing here, so a "
-					+ "bridge needs no blocks under it, and you can walk on the rails to build the next bit.",
+				"Well done! A cart can ride on that.",
+				"If you look up or down when you put a rail on a wall, it goes up the wall. If you look straight ahead, it "
+					+ "goes along the wall. If you put it under a block, it hangs from the ceiling, and carts ride it "
+					+ "upside down without falling.",
+				"You can build a loop if the cart goes in fast: along the floor, up a wall, over the ceiling and back down. "
+					+ "Rails don't need anything under them either, so you can build a bridge from rails alone, and "
+					+ "walk on it.",
 				Items.RAIL, MOUNTED_RAIL, 8),
 
 			new LessonApi.Lesson(
-				"One cart is a cart. Two is a train. Hold a chain, click one cart and then another, and bring the pair to me. A cart "
-					+ "with a chain on it and nothing on the other end follows you like a dog, if that helps.",
-				"chain two carts together and bring them near {name}",
-				"Chain in hand, click one cart, then the other. Sneak-click to unhook.",
-				"*walks round them* Chained. They keep a cart's length apart and move as one thing, at one speed, round any loop. "
-					+ "Click on down the line and it's as long a train as you like.",
-				"And the thing nobody finds by themselves: hold B while you ride and the cart brakes, sparks and all. It brakes the "
-					+ "whole train. Sneak and click with a chain to take a cart off the train again.",
+				"You can join carts together to make a train. Hold a chain, right-click one cart, and then right-click "
+					+ "another. Show me two joined carts here.",
+				"chain two minecarts together near {name}",
+				"Well done, that's a train!",
+				"Chained carts stay together and go at the same speed. You can add as many as you like: just click the next "
+					+ "cart with a chain.",
+				"To take a cart off the train, sneak and right-click it with a chain. And if you hold B while you're riding, "
+					+ "the whole train brakes.",
 				Items.IRON_CHAIN, CHAINED_CARTS, 8),
 
 			new LessonApi.Lesson(
-				"A furnace cart pushes your train. Bring one here, click it with an empty hand, and put something that burns in its "
-					+ "fuel slot. Not just coal. Anything a furnace would take.",
-				"put fuel in a furnace cart's slot near {name}",
-				"Empty hand on a furnace cart opens its panel. Notch four is full pace.",
-				"*peers at the panel* That's it. Four notches. Four is the full speed of the rail it's on, and each notch below takes "
-					+ "a quarter off. Turn around flips it on the spot. And it takes from that slot when its fire goes out, by itself.",
-				"Feeding it by hand doesn't turn it round any more: it pushes the way its arrow points. And a powered activator rail "
-					+ "flips its switch, so a station can stop a train and send it on again.",
+				"A minecart with a furnace can push your train. Bring one here, right-click it with an empty hand, and put "
+					+ "fuel in its slot. Anything that burns in a furnace will do.",
+				"put fuel in a minecart with a furnace near {name}",
+				"Well done, now it's ready to go.",
+				"You can choose from 4 speeds. At 4, it goes as fast as the rails let it, and each number below that is a "
+					+ "quarter slower. There's a button to turn it around too. It takes more fuel from its slot when "
+					+ "it needs it.",
+				"It always pushes the way its arrow points. If it goes over a powered activator rail, it switches on or off, "
+					+ "so you can make it stop at a station and start again.",
 				Items.FURNACE_MINECART, FUELLED_FURNACE_CART, 8),
 
 			new LessonApi.Lesson(
-				"Here's my favourite. Put a dropper and a minecart together on a crafting table. That's a dropper cart. Fill it with "
-					+ "rails and set it on a rail here. A new one already works to the front, every block.",
-				"set a dropper cart full of rails, working to the front, near {name}",
-				"A dropper cart of rails, set to front, lays its own track.",
-				"*grins* As it rolls it lays a rail a block ahead of itself. A track that builds itself. It goes over drops and up "
-					+ "hills and keeps the line.",
-				"Set another one to the left every eight blocks with torches in it, and the tunnel lights itself too. A dispenser "
-					+ "cart throws what it holds instead. Break either one and it comes back as itself.",
+				"This one's my favorite! Put a dropper and a minecart together on a crafting table to make a minecart with a "
+					+ "dropper. Fill it with rails and put it on a rail near me. Leave it set to work at the front.",
+				"put a minecart with a dropper, full of rails and set to the front, on a rail near {name}",
+				"Well done! Now it can build a railway for you.",
+				"When it moves, it puts down a rail in front of itself, so it makes its own track. It can go up and down hills "
+					+ "too.",
+				"You can add another one with torches in it. Set it to work on the left, every 8 blocks, and it lights your "
+					+ "tunnel. A minecart with a dispenser shoots out what's in it instead.",
 				Items.DROPPER, TRACK_LAYER, 10),
 
 			new LessonApi.Lesson(
-				"Last one, and it's loud. Four TNT carts at the front of a train. Behind them a dropper cart of rails, one of torches, "
-					+ "and a furnace cart pushing. Send it fast at an activator rail on a lever, in front of stone. "
-					+ "Bore me a proper tunnel.",
-				"bore a tunnel with a train of TNT carts, then see {name}",
-				"A TNT train on a powered activator rail goes off as one charge.",
-				"*hears it before you say a word* That was you. The carts go off together, and the faster they came, the bigger the "
-					+ "hole. Four at full pace is six wide, six high and twenty-eight long, floor kept flat, every block dropped.",
-				"Then throw the lever back, set the furnace cart running, and the rest of the train drives into the hole laying rail "
-					+ "and torches as it goes. Nobody standing near gets hurt. It's a mining charge, not a bomb.",
+				"This is the last lesson, and it's loud! Make a train with 4 TNT carts at the front, then a dropper cart full "
+					+ "of rails, one full of torches, and a furnace cart to push. Put an activator rail with a lever "
+					+ "in front of a stone wall, switch it on, and send the train in fast.",
+				"dig a tunnel with a train of TNT carts and a powered activator rail, then tell {name}",
+				"Well done! I heard that from here.",
+				"TNT carts in one train all blow up together, and the faster they're going, the bigger the hole. 4 at full "
+					+ "speed dig a tunnel 6 blocks wide, 6 high and 28 long. The floor stays flat, and you get every "
+					+ "block.",
+				"Now switch the lever off and start the furnace cart. The rest of the train drives into the tunnel and puts "
+					+ "down rails and torches. The blast doesn't hurt anybody standing near it.",
 				Items.TNT_MINECART, BORED_A_TUNNEL, 14));
 	}
 }
