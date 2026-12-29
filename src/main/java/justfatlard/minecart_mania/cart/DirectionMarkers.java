@@ -40,7 +40,7 @@ public final class DirectionMarkers {
 
 	private static final Map<UUID, Display.ItemDisplay> markers = new ConcurrentHashMap<>();
 	private static final Map<UUID, Direction> shown = new ConcurrentHashMap<>();
-	/** Read back from disk since the last tick. */
+	/** Read back from disk, or left without a cart, since the last tick. */
 	private static final List<Entity> strays = new ArrayList<>();
 
 	private static final float SCALE = 0.45F;
@@ -57,9 +57,12 @@ public final class DirectionMarkers {
 			if (entity instanceof Display.ItemDisplay marker && marker.entityTags().contains(TAG) && !markers.containsValue(marker)) strays.add(marker);
 		});
 		// Never as it loads: the game goes on to tick one taken out by then, for as long as it runs.
+		// Nor as its cart unloads: the game is walking the list both are in, and stops the server.
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (strays.isEmpty()) return;
-			strays.forEach(Entity::discard);
+			strays.forEach(stray -> {
+				if (!stray.isRemoved()) stray.discard();
+			});
 			strays.clear();
 		});
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
@@ -108,7 +111,7 @@ public final class DirectionMarkers {
 	public static void drop(AbstractMinecart cart) {
 		shown.remove(cart.getUUID());
 		Display.ItemDisplay marker = markers.remove(cart.getUUID());
-		if (marker != null) marker.discard();
+		if (marker != null) strays.add(marker);
 	}
 
 	private static void spawn(ServerLevel level, AbstractMinecart cart, Direction dir) {
