@@ -4,6 +4,9 @@
   ],
   "group": "Getting around",
   "versions": {
+    "1.3.14": [
+      "A furnace or working cart left behind can no longer stop the server."
+    ],
     "1.3.13": [
       "Furnace carts and working carts show their arrow again, and no longer slow the server the longer they stand."
     ],
